@@ -353,7 +353,8 @@ function friendly(error) {
   if (/failed to fetch|networkerror|load failed/i.test(msg)) return "Can't reach the server. Check your connection and try again.";
   return msg || 'That did not work. Try again.';
 }
-const READS = new Set(['santa_me', 'santa_my_rooms', 'santa_peek_room', 'santa_room_state']);
+const READS = new Set(['santa_me', 'santa_my_rooms', 'santa_peek_room', 'santa_room_state', 'santa_username_free', 'santa_login_email']);
+const USERNAME = /^[a-z0-9_]{3,20}$/;
 let writes = 0; // bumped around every write, so a read that overlapped one can be redone
 async function rpc(fn, args) {
   const write = !READS.has(fn);
@@ -533,6 +534,7 @@ function render() {
   }
   if (S.bootError) return setView(shell(`<div class="card setup"><h2>Something is not connected</h2><p class="muted" style="margin-top:8px">${esc(S.bootError)}</p><div class="row" style="margin-top:14px"><button class="btn" data-act="reload">Reload</button><button class="btn btn-quiet" data-act="signout">Sign out</button></div></div>`), 'booterr');
   if (!S.me?.name) return setView(viewName(), 'name');
+  if (!S.me.username) return setView(viewUsername(), 'username');
   if (S.route.name === 'new') return showNew();
   if (S.route.name === 'join') return showJoin(S.route.code);
   if (S.route.name === 'room') return showRoom(S.route.id);
@@ -571,7 +573,7 @@ function viewAuth() {
   } else if (tab === 'signin') {
     form = `<form class="stack" data-form="signin" novalidate>
       ${S.ui.authNote ? `<p class="form-note">${esc(S.ui.authNote)}</p>` : ''}
-      <label class="field"><span>Email</span><input class="input" id="si-email" name="email" type="email" autocomplete="email" required></label>
+      <label class="field"><span>Username or email</span><input class="input" id="si-login" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label class="field"><span>Password</span><input class="input" id="si-password" name="password" type="password" autocomplete="current-password" required></label>
       <p class="form-error" role="alert" hidden></p>
       <button class="btn btn-primary btn-lg">Sign in</button>
@@ -579,7 +581,8 @@ function viewAuth() {
     </form>`;
   } else {
     form = `<form class="stack" data-form="signup" novalidate>
-      <label class="field"><span>Your name</span><input class="input" id="su-name" name="fullname" autocomplete="given-name" maxlength="40" required><small>This is what your friends see.</small></label>
+      <label class="field"><span>Display name</span><input class="input" id="su-name" name="fullname" autocomplete="nickname" maxlength="40" required><small>What your friends see. A nickname is fine.</small></label>
+      <label class="field"><span>Username</span><input class="input" id="su-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required><small>You sign in with this. 3 to 20 letters, numbers or underscores.</small></label>
       <label class="field"><span>Email</span><input class="input" id="su-email" name="email" type="email" autocomplete="email" required></label>
       <label class="field"><span>Password</span><input class="input" id="su-password" name="password" type="password" autocomplete="new-password" minlength="6" required><small>At least 6 characters.</small></label>
       <p class="form-error" role="alert" hidden></p>
@@ -629,6 +632,16 @@ function viewName() {
     <label class="field"><span>Your name</span><input class="input" id="nm-name" name="fullname" maxlength="40" required autofocus></label>
     <p class="form-error" role="alert" hidden></p>
     <button class="btn btn-primary">Save name</button>
+  </form>`);
+}
+
+function viewUsername() {
+  return shell(`<form class="card stack setup" data-form="username" novalidate>
+    <h2>Pick a username</h2>
+    <p class="muted">You'll sign in with it, and it helps friends tell who's who.</p>
+    <label class="field"><span>Username</span><input class="input" id="un-username" name="username" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" required><small>3 to 20 letters, numbers or underscores.</small></label>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="row"><button class="btn btn-primary">Save username</button><button type="button" class="btn btn-quiet" data-act="signout">Sign out</button></div>
   </form>`);
 }
 
@@ -1071,7 +1084,7 @@ function peopleHtml(st) {
           : `<button class="icon-btn" data-act="remove-ask" data-id="${esc(m.user_id)}" aria-label="Remove ${esc(m.display_name)}">&times;</button>`;
       }
       return `<li>${avatar(m)}
-        <div class="who"><span><strong>${esc(m.display_name)}</strong>${m.is_me ? ` <span class="you">(you)</span>` : ''}${m.is_host ? ` <span class="chip">Host</span>` : ''}</span>
+        <div class="who"><span><strong>${esc(m.display_name)}</strong>${m.username ? ` <span class="you">@${esc(m.username)}</span>` : ''}${m.is_me ? ` <span class="you">(you)</span>` : ''}${m.is_host ? ` <span class="chip">Host</span>` : ''}</span>
           <small>${drawn ? (m.bought ? 'Gift bought' : 'Still shopping') : (m.has_wishlist ? 'Wishlist added' : 'No wishlist yet')}</small></div>
         ${side}</li>`;
     }).join('')}</ul>
@@ -1139,10 +1152,11 @@ const ACT = {
   account() {
     openDialog(`${dlgHead('Your account')}
       <form class="stack" data-form="account" novalidate>
-        <label class="field"><span>Your name</span><input class="input" id="ac-name" name="fullname" maxlength="40" required value="${esc(S.me.name)}"><small>Used when you start or join a room. Rooms you're already in keep the name you set there.</small></label>
-        <p class="muted small">Signed in as ${esc(S.session.user.email || '')}</p>
+        <label class="field"><span>Display name</span><input class="input" id="ac-name" name="fullname" maxlength="40" required value="${esc(S.me.name)}"><small>Used when you start or join a room. Rooms you're already in keep the name you set there.</small></label>
+        <label class="field"><span>Username</span><input class="input" id="ac-username" name="username" maxlength="20" autocapitalize="none" spellcheck="false" required value="${esc(S.me.username || '')}"><small>You sign in with this. 3 to 20 letters, numbers or underscores.</small></label>
+        <p class="muted small">Email on this account: ${esc(S.session.user.email || '')}</p>
         <p class="form-error" role="alert" hidden></p>
-        <div class="row"><button class="btn btn-primary">Save name</button><button type="button" class="btn" data-act="signout">Sign out</button></div>
+        <div class="row"><button class="btn btn-primary">Save account</button><button type="button" class="btn" data-act="signout">Sign out</button></div>
       </form>`);
   },
 
@@ -1239,20 +1253,32 @@ const ACT = {
 const FORM = {
   async signup(f, btn) {
     const v = values(f);
-    if (!String(v.fullname).trim()) return formError(f, 'Enter your name.');
-    if (!/^\S+@\S+\.\S+$/.test(String(v.email).trim())) return formError(f, 'Enter a valid email address.');
+    const name = String(v.fullname || '').trim(), user = String(v.username || '').trim().toLowerCase(), email = String(v.email || '').trim();
+    if (!name) return formError(f, 'Enter a display name.');
+    if (!USERNAME.test(user)) return formError(f, 'Usernames are 3 to 20 letters, numbers or underscores.');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return formError(f, 'Enter a valid email address.');
     if (String(v.password).length < 6) return formError(f, 'Use at least 6 characters for your password.');
     formError(f, ''); btn.disabled = true;
-    const { data, error } = await sb.auth.signUp({ email: String(v.email).trim(), password: v.password, options: { data: { name: String(v.fullname).trim() }, emailRedirectTo: location.origin + location.pathname } });
+    try {
+      if (!(await rpc('santa_username_free', { p_username: user }))) { btn.disabled = false; return formError(f, 'That username is taken. Try another.'); }
+    } catch (e) { btn.disabled = false; return formError(f, e.message); }
+    const { data, error } = await sb.auth.signUp({ email, password: v.password, options: { data: { name, username: user }, emailRedirectTo: location.origin + location.pathname } });
     if (btn.isConnected) btn.disabled = false;
     if (error) return formError(f, authMsg(error));
     if (!data.session) { S.ui.authTab = 'signin'; S.ui.authNote = 'Almost there. Open the confirmation link we emailed you, then sign in here.'; render(); }
   },
   async signin(f, btn) {
-    const v = values(f);
-    if (!String(v.email).trim() || !v.password) return formError(f, 'Enter your email and password.');
+    const v = values(f), id = String(v.login || '').trim();
+    if (!id || !v.password) return formError(f, 'Enter your username and password.');
     formError(f, ''); btn.disabled = true;
-    const { error } = await sb.auth.signInWithPassword({ email: String(v.email).trim(), password: v.password });
+    let email = id;
+    if (!id.includes('@')) {
+      // a username: the database checks the password and hands back the account to sign in to
+      try { email = await rpc('santa_login_email', { p_username: id, p_password: v.password }); }
+      catch (e) { if (btn.isConnected) btn.disabled = false; return formError(f, e.message); }
+      if (!email) { if (btn.isConnected) btn.disabled = false; return formError(f, "That username and password don't match."); }
+    }
+    const { error } = await sb.auth.signInWithPassword({ email, password: v.password });
     if (btn.isConnected) btn.disabled = false;
     if (error) formError(f, authMsg(error));
   },
@@ -1278,9 +1304,21 @@ const FORM = {
     try { btn.disabled = true; S.me = await rpc('santa_set_name', { p_name: values(f).fullname }); render(); }
     catch (e) { formError(f, e.message); btn.disabled = false; }
   },
-  async account(f, btn) {
-    try { btn.disabled = true; S.me = await rpc('santa_set_name', { p_name: values(f).fullname }); closeDialog(); toast('Name saved'); render(); }
+  async username(f, btn) {
+    const user = String(values(f).username || '').trim().toLowerCase();
+    if (!USERNAME.test(user)) return formError(f, 'Usernames are 3 to 20 letters, numbers or underscores.');
+    try { btn.disabled = true; S.me = await rpc('santa_set_username', { p_username: user }); render(); }
     catch (e) { formError(f, e.message); btn.disabled = false; }
+  },
+  async account(f, btn) {
+    const v = values(f), user = String(v.username || '').trim().toLowerCase();
+    if (!USERNAME.test(user)) return formError(f, 'Usernames are 3 to 20 letters, numbers or underscores.');
+    try {
+      btn.disabled = true;
+      S.me = await rpc('santa_set_name', { p_name: v.fullname });
+      if (user !== S.me.username) S.me = await rpc('santa_set_username', { p_username: user });
+      closeDialog(); toast('Account saved'); render();
+    } catch (e) { formError(f, e.message); btn.disabled = false; }
   },
   find(f) {
     const code = normCode(values(f).code);

@@ -33,6 +33,9 @@ begin
   end loop;
 end $$;
 
+-- Used to check a password when someone signs in with their username.
+create extension if not exists pgcrypto with schema extensions;
+
 -- ── Tables ──────────────────────────────────────────────────────────────────
 
 create table if not exists santa.profiles (
@@ -40,6 +43,18 @@ create table if not exists santa.profiles (
   name        text not null check (char_length(name) between 1 and 40),
   created_at  timestamptz not null default now()
 );
+
+-- Each account's unique username: lower-case letters, numbers and underscores.
+alter table santa.profiles add column if not exists username text
+  check (username is null or username ~ '^[a-z0-9_]{3,20}$');
+create unique index if not exists profiles_username on santa.profiles (username);
+
+-- Wrong-password tries by username, kept for 15 minutes to slow down guessing.
+create table if not exists santa.login_attempts (
+  username  text not null,
+  at        timestamptz not null default now()
+);
+create index if not exists login_attempts_user on santa.login_attempts (username, at);
 
 create table if not exists santa.rooms (
   id               uuid primary key default gen_random_uuid(),
@@ -123,6 +138,7 @@ create table if not exists santa.date_votes (
   foreign key (room_id, user_id) references santa.members(room_id, user_id) on delete cascade
 );
 
+alter table santa.login_attempts enable row level security;
 alter table santa.date_options enable row level security;
 alter table santa.date_votes   enable row level security;
 alter table santa.profiles    enable row level security;
@@ -158,6 +174,11 @@ $$;
 create or replace function santa.para(p text, p_max int) returns text
 language sql immutable set search_path = '' as $$
   select left(btrim(coalesce(p, '')), p_max)
+$$;
+
+create or replace function santa.norm_username(p text) returns text
+language sql immutable set search_path = '' as $$
+  select lower(btrim(coalesce(p, '')))
 $$;
 
 -- Invite codes: 8 characters, no look-alikes (no 0/O, 1/I/L).
@@ -241,8 +262,10 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_uid uuid := santa.uid();
   v_name text;
+  v_username text;
+  v_want text;
 begin
-  select name into v_name from santa.profiles where id = v_uid;
+  select name, username into v_name, v_username from santa.profiles where id = v_uid;
   if v_name is null then
     v_name := santa.line(auth.jwt() -> 'user_metadata' ->> 'name', 40);
     if v_name = '' then
@@ -252,7 +275,19 @@ begin
       on conflict (id) do nothing;
     end if;
   end if;
-  return jsonb_build_object('id', v_uid, 'name', v_name);
+  -- take the username picked at sign-up, if nobody claimed it in the meantime
+  if v_name is not null and v_username is null then
+    v_want := santa.norm_username(auth.jwt() -> 'user_metadata' ->> 'username');
+    if v_want ~ '^[a-z0-9_]{3,20}$' then
+      begin
+        update santa.profiles set username = v_want where id = v_uid and username is null;
+        v_username := v_want;
+      exception when unique_violation then
+        v_username := null;
+      end;
+    end if;
+  end if;
+  return jsonb_build_object('id', v_uid, 'name', v_name, 'username', v_username);
 end $$;
 
 create or replace function public.santa_set_name(p_name text) returns jsonb
@@ -266,7 +301,73 @@ begin
   end if;
   insert into santa.profiles (id, name) values (v_uid, v_name)
   on conflict (id) do update set name = excluded.name;
-  return jsonb_build_object('id', v_uid, 'name', v_name);
+  return jsonb_build_object('id', v_uid, 'name', v_name,
+                            'username', (select username from santa.profiles where id = v_uid));
+end $$;
+
+create or replace function public.santa_set_username(p_username text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := santa.uid();
+  v_user text := santa.norm_username(p_username);
+  v_name text;
+begin
+  if v_user !~ '^[a-z0-9_]{3,20}$' then
+    raise exception 'Usernames are 3 to 20 letters, numbers or underscores.';
+  end if;
+  begin
+    update santa.profiles set username = v_user where id = v_uid returning name into v_name;
+  exception when unique_violation then
+    raise exception 'That username is taken. Try another.';
+  end;
+  if v_name is null then
+    raise exception 'Add your name first.';
+  end if;
+  return jsonb_build_object('id', v_uid, 'name', v_name, 'username', v_user);
+end $$;
+
+-- Sign-up form: is this username valid and still free? (Callable before signing in.)
+create or replace function public.santa_username_free(p_username text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select santa.norm_username(p_username) ~ '^[a-z0-9_]{3,20}$'
+     and not exists (select 1 from santa.profiles where username = santa.norm_username(p_username))
+$$;
+
+-- Sign-in with a username: hands back the account's email only when the
+-- password is right, so the site can finish the normal sign-in. A username
+-- with 8 wrong tries in 15 minutes is paused. (Callable before signing in.)
+create or replace function public.santa_login_email(p_username text, p_password text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_user text := santa.norm_username(p_username);
+  v_email text;
+  v_hash text;
+  v_ok boolean := false;
+begin
+  if v_user !~ '^[a-z0-9_]{3,20}$' or p_password is null or length(p_password) > 200 then
+    return null;
+  end if;
+  select u.email, u.encrypted_password into v_email, v_hash
+  from santa.profiles p
+  join auth.users u on u.id = p.id
+  where p.username = v_user;
+  if v_email is null then
+    return null;
+  end if;
+  delete from santa.login_attempts where at < now() - interval '15 minutes';
+  if (select count(*) from santa.login_attempts where username = v_user) >= 8 then
+    raise exception 'Too many tries for that username. Wait 15 minutes, or sign in with your email.';
+  end if;
+  begin
+    v_ok := coalesce(v_hash, '') <> '' and extensions.crypt(p_password, v_hash) = v_hash;
+  exception when others then
+    v_ok := false;
+  end;
+  if not v_ok then
+    insert into santa.login_attempts (username) values (v_user);
+    return null;
+  end if;
+  return v_email;
 end $$;
 
 create or replace function public.santa_my_rooms() returns jsonb
@@ -429,6 +530,7 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object(
         'user_id', m.user_id,
         'display_name', m.display_name,
+        'username', (select p.username from santa.profiles p where p.id = m.user_id),
         'sticker', m.sticker,
         'is_host', m.user_id = v_room.host_id,
         'is_me', m.user_id = v_uid,
@@ -854,6 +956,10 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
 end $$;
+
+-- The two functions the sign-up and sign-in forms need before anyone is signed in.
+grant execute on function public.santa_username_free(text) to anon;
+grant execute on function public.santa_login_email(text, text) to anon;
 
 -- Tell the API to pick up the new functions right away.
 notify pgrst, 'reload schema';
