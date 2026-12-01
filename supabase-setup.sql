@@ -696,6 +696,24 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- Wishlists are open to the whole room: anyone in it can look at anyone's list.
+create or replace function public.santa_wishlist(p_room uuid, p_user uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_room santa.rooms := santa.my_room(p_room);
+  v_out jsonb;
+begin
+  select jsonb_build_object(
+    'user_id', m.user_id, 'display_name', m.display_name, 'sticker', m.sticker,
+    'wishlist', m.wishlist, 'wish_note', m.wish_note
+  ) into v_out
+  from santa.members m where m.room_id = p_room and m.user_id = p_user;
+  if v_out is null then
+    raise exception 'That person is no longer in this room.';
+  end if;
+  return v_out;
+end $$;
+
 -- Change how I appear in one room.
 create or replace function public.santa_update_my_tag(p_room uuid, p_display_name text, p_sticker text default '') returns jsonb
 language plpgsql security definer set search_path = '' as $$

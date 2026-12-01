@@ -39,6 +39,8 @@ window.UNDER_WRAPS = {
   --bg:#EDF2EF; --surface:#FFFFFF; --surface-2:#F4F7F5; --ink:#13231C; --muted:#56685E; --line:#D3DED7;
   --accent:#B5212E; --accent-ink:#FFFFFF; --accent-soft:#F9E6E7;
   --good:#1C7748; --good-soft:#DFF1E7; --danger:#B3261E; --focus:#2F6FD0;
+  --gold:#C8962E; --sky:#CFE1EC; --snow:rgba(255,255,255,.95); --hill:#FFFFFF; --hill-2:#DCE8E6; --pine:#1F5B41; --wire:#1D4D3A;
+  --cane:#C4202F; --cane-2:#FFF6F2; --l1:#E0393F; --l2:#F2B93B; --l3:#2FA364; --l4:#4C8FE0;
   --shadow:0 10px 26px -14px rgba(19,35,28,.35);
   --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --f-body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -51,13 +53,16 @@ window.UNDER_WRAPS = {
     --bg:#0C1613; --surface:#14211C; --surface-2:#1A2A24; --ink:#E8F0EB; --muted:#9AAFA4; --line:#2A3C34;
     --accent:#EF6570; --accent-ink:#1C0A0D; --accent-soft:#3A1B1F;
     --good:#62CD96; --good-soft:#143023; --danger:#FF8F85; --focus:#8FB7FF;
+    --gold:#E2B85C; --sky:#0F2436; --snow:rgba(255,255,255,.55); --hill:#1B2C26; --hill-2:#142019; --pine:#245842; --wire:#2F5C4A;
+    --cane:#E5525E; --cane-2:#F4E9E6;
     --shadow:0 10px 26px -14px rgba(0,0,0,.8);
     color-scheme:dark;
   }
 }
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--f-body);-webkit-font-smoothing:antialiased;min-height:100dvh}
+body{margin:0;background:linear-gradient(180deg,var(--sky) 0,var(--bg) 520px) no-repeat,var(--bg);color:var(--ink);font:400 16px/1.5 var(--f-body);-webkit-font-smoothing:antialiased;min-height:100dvh;display:flex;flex-direction:column}
+#app{flex:1 0 auto;position:relative;z-index:1}
 [hidden]{display:none!important}
 h1,h2,h3{font-family:var(--f-display);font-weight:700;line-height:1.1;letter-spacing:-.02em;margin:0;text-wrap:balance}
 h2{font-size:1.3rem}
@@ -266,6 +271,42 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.45}
 .stickers button{aspect-ratio:1;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-size:1.4rem;cursor:pointer}
 .stickers button[aria-pressed="true"]{border-color:var(--ink);background:var(--surface-2);box-shadow:inset 0 0 0 1.5px var(--ink)}
 
+/* Christmas dressing: lights along the top, snow behind everything, a snowy treeline at the bottom */
+.snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.snow i{position:absolute;left:0;right:0;bottom:0;animation:snowfall linear infinite;will-change:transform}
+@keyframes snowfall{to{transform:translateY(var(--drop))}}
+.lights{position:relative;z-index:2;flex:none;height:30px;margin-bottom:-4px;pointer-events:none;background-repeat:repeat-x;background-size:160px 30px;
+  background-image:radial-gradient(circle at 20px 16px,var(--l1) 0 5px,transparent 6px),radial-gradient(circle at 60px 20px,var(--l2) 0 5px,transparent 6px),radial-gradient(circle at 100px 16px,var(--l3) 0 5px,transparent 6px),radial-gradient(circle at 140px 20px,var(--l4) 0 5px,transparent 6px)}
+.lights::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:var(--wire)}
+.lights i{position:absolute;inset:0;background-repeat:repeat-x;background-size:160px 30px;animation:twinkle 1.8s steps(1) infinite}
+.lights i:nth-child(1){background-image:radial-gradient(circle at 20px 16px,var(--l1) 0 3px,transparent 13px),radial-gradient(circle at 100px 16px,var(--l3) 0 3px,transparent 13px)}
+.lights i:nth-child(2){background-image:radial-gradient(circle at 60px 20px,var(--l2) 0 3px,transparent 13px),radial-gradient(circle at 140px 20px,var(--l4) 0 3px,transparent 13px);animation-delay:-.9s}
+@keyframes twinkle{0%{opacity:.75}50%{opacity:.1}}
+.ground{position:relative;z-index:1;flex:none;height:96px;margin-top:-30px;pointer-events:none}
+.ground svg{position:absolute;inset:0;width:100%;height:100%}
+.ground b{position:absolute;bottom:42px;width:34px;height:52px;background:var(--pine);clip-path:polygon(50% 0,74% 32%,62% 32%,86% 64%,70% 64%,100% 100%,0 100%,30% 64%,14% 64%,38% 32%,26% 32%)}
+.ground b:nth-of-type(2n){width:24px;height:38px;bottom:38px;opacity:.85}
+@media (prefers-reduced-motion:reduce){.snow i,.lights i{animation:none}}
+.festive{position:relative;overflow:hidden;padding-top:30px}
+.festive::before{content:"";position:absolute;inset:0 0 auto 0;height:8px;background:repeating-linear-gradient(135deg,var(--cane) 0 10px,var(--cane-2) 10px 20px)}
+.xmas-chip{display:inline-flex;align-items:center;gap:8px;padding:.3em .9em .3em .7em;border-radius:99px;background:var(--good-soft);color:var(--good);font-weight:700;font-size:.92rem}
+.xmas-chip::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--cane);box-shadow:0 -5px 0 -3px var(--gold)}
+.section-title{display:flex;align-items:center;gap:10px}
+.section-title::before{content:"";width:14px;height:14px;flex:none;border-radius:50%;background:var(--cane);box-shadow:inset -3px -3px 0 rgba(0,0,0,.18),0 -6px 0 -4px var(--gold)}
+.people li:nth-child(odd) .avatar{border-color:var(--cane)}
+.people li:nth-child(even) .avatar{border-color:var(--good)}
+
+/* names open a small menu */
+.people li{position:relative;flex-wrap:wrap}
+.person{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:6px 8px;margin:-6px -8px;border:0;border-radius:12px;background:transparent;text-align:left;cursor:pointer}
+.person:hover,.person[aria-expanded="true"]{background:var(--surface-2)}
+.person .caret{flex:none;color:var(--muted);font-size:.85rem}
+.menu{position:absolute;left:48px;top:calc(100% - 2px);z-index:20;min-width:220px;padding:6px;display:grid;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.menu button{min-height:42px;padding:.4em .8em;border:0;border-radius:9px;background:transparent;text-align:left;font-weight:600;cursor:pointer}
+.menu button:hover{background:var(--surface-2)}
+.menu .danger{color:var(--danger)}
+.people .confirm{margin-top:8px}
+
 /* budget vote + meetup date */
 .vote{border:0;padding:0;margin:0;min-width:0;display:grid;gap:10px}
 .vote legend{font-weight:650;font-size:.93rem;padding:0;margin-bottom:8px}
@@ -314,7 +355,13 @@ dialog::backdrop{background:rgba(6,14,11,.6)}
 </style>
 </head>
 <body>
+<div class="snow" aria-hidden="true"></div>
+<div class="lights" aria-hidden="true"><i></i><i></i></div>
 <div id="app"><div class="wrap"><div class="splash"><p>Loading Under Wraps</p></div></div></div>
+<div class="ground" aria-hidden="true">
+  <b style="left:6%"></b><b style="left:11%"></b><b style="left:31%"></b><b style="left:58%"></b><b style="left:63%"></b><b style="left:84%"></b><b style="left:92%"></b>
+  <svg viewBox="0 0 1200 96" preserveAspectRatio="none"><path d="M0 60C150 20 300 70 480 48S800 24 960 52s180 10 240 0v44H0z" fill="var(--hill-2)"/><path d="M0 74C200 40 380 86 600 66s380-30 600 6v24H0z" fill="var(--hill)"/></svg>
+</div>
 <dialog id="dlg"></dialog>
 <div id="toasts" role="status" aria-live="polite"></div>
 <noscript><p style="padding:24px">Under Wraps needs JavaScript turned on.</p></noscript>
@@ -353,7 +400,7 @@ function friendly(error) {
   if (/failed to fetch|networkerror|load failed/i.test(msg)) return "Can't reach the server. Check your connection and try again.";
   return msg || 'That did not work. Try again.';
 }
-const READS = new Set(['santa_me', 'santa_my_rooms', 'santa_peek_room', 'santa_room_state', 'santa_username_free', 'santa_login_email']);
+const READS = new Set(['santa_me', 'santa_my_rooms', 'santa_peek_room', 'santa_room_state', 'santa_username_free', 'santa_login_email', 'santa_wishlist']);
 const USERNAME = /^[a-z0-9_]{3,20}$/;
 let writes = 0; // bumped around every write, so a read that overlapped one can be redone
 async function rpc(fn, args) {
@@ -459,6 +506,27 @@ function avatar(m) {
   return STICKERS.includes(m.sticker)
     ? `<span class="avatar emoji" aria-hidden="true">${m.sticker}</span>`
     : `<span class="avatar" aria-hidden="true">${esc((m.display_name || '?').trim().charAt(0).toUpperCase())}</span>`;
+}
+
+// ───────────────────────── Christmas dressing ─────────────────────────
+(function snow() {
+  const el = document.querySelector('.snow'); if (!el) return;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // three sheets of flakes at different sizes and speeds, each a seamless tile that slides down
+  for (const [size, count, r, secs] of [[300, 12, 1.3, 11], [430, 14, 1.9, 17], [560, 12, 2.7, 24]]) {
+    const dots = [];
+    for (let k = 0; k < count; k++) dots.push(`radial-gradient(circle at ${Math.round(8 + rnd() * (size - 16))}px ${Math.round(8 + rnd() * (size - 16))}px, var(--snow) 0 ${r}px, transparent ${r + 0.9}px)`);
+    const sheet = document.createElement('i');
+    sheet.style.cssText = `top:-${size}px;background-image:${dots.join(',')};background-size:${size}px ${size}px;animation-duration:${secs}s;--drop:${size}px`;
+    el.append(sheet);
+  }
+})();
+function xmasCountdown() {
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let day = new Date(now.getFullYear(), 11, 25);
+  if (today > day) day = new Date(now.getFullYear() + 1, 11, 25);
+  const n = Math.round((day - today) / 864e5);
+  return n === 0 ? 'Merry Christmas' : n === 1 ? '1 day until Christmas' : `${n} days until Christmas`;
 }
 
 // ───────────────────────── boot, auth, routing ─────────────────────────
@@ -595,8 +663,9 @@ function viewAuth() {
     <div class="auth-hero">
       <h1>Secret Santa, kept under wraps.</h1>
       <p>Start a room, share the invite code, vote on the budget and let the draw decide. Only you see who you're buying for.</p>
+      <p style="margin-top:16px"><span class="xmas-chip">${xmasCountdown()}</span></p>
     </div>
-    <div class="auth-form card">
+    <div class="auth-form card festive">
       ${invited ? `<div class="invited"><span>You're invited to a room. Create an account or sign in to join it.</span></div>` : ''}
       ${tab === 'forgot' ? '' : `<div class="tabs">
         <button type="button" aria-pressed="${tab === 'signup'}" data-act="tab" data-tab="signup">Create account</button>
@@ -661,9 +730,10 @@ function roomsHtml() {
 }
 async function showHome() {
   setView(shell(`
-    <h1 class="hello">Hi, ${esc(S.me.name)}</h1>
+    <h1 class="hello" style="margin-bottom:10px">Hi, ${esc(S.me.name)}</h1>
+    <p style="margin-bottom:20px"><span class="xmas-chip">${xmasCountdown()}</span></p>
     <div class="home-top">
-      <form class="card stack" data-form="find" novalidate>
+      <form class="card stack festive" data-form="find" novalidate>
         <h2>Got an invite code?</h2>
         <div class="join-row">
           <input class="input" id="find-code" name="code" placeholder="ABCD-2345" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invite code">
@@ -974,19 +1044,19 @@ function meetupHtml(st) {
 function stageHtml(st) {
   const r = st.room, me = st.me, n = st.members.length;
   const nameOf = (id) => st.members.find((m) => m.user_id === id)?.display_name || 'Someone';
-  if (S.ui.shuffling) return `<div class="card stage"><div class="shuffle"><p class="muted">Shuffling names</p><p class="shuffle-name" id="shuffle-name">&nbsp;</p></div></div>`;
+  if (S.ui.shuffling) return `<div class="card stage festive"><div class="shuffle"><p class="muted">Shuffling names</p><p class="shuffle-name" id="shuffle-name">&nbsp;</p></div></div>`;
 
   if (r.status === 'open') {
     if (!me.is_host) {
       const host = st.members.find((m) => m.is_host);
-      return `<div class="card stage"><div class="stage-row">${present(r.design)}<div>
+      return `<div class="card stage festive"><div class="stage-row">${present(r.design)}<div>
         <h2>Waiting for the draw</h2>
         <p class="muted">${esc(host?.display_name || 'The host')} draws names once everyone is in. Add your wishlist while you wait.</p>
       </div></div></div>`;
     }
     const ex = st.exclusions;
     const opts = (sel) => `<option value="">Pick someone</option>` + st.members.map((m) => `<option value="${esc(m.user_id)}" ${sel === m.user_id ? 'selected' : ''}>${esc(m.display_name)}</option>`).join('');
-    return `<div class="card stage">
+    return `<div class="card stage festive">
       <div class="stage-row">${present(r.design)}<div>
         <h2>${n < 3 ? 'Waiting for more people' : 'Ready to draw names?'}</h2>
         <p class="muted">${n < 3 ? `You need at least 3 people and ${n === 1 ? "it's only you so far" : `there are ${n} so far`}. Send out the invite code.` : `${people(n)} are in. Everyone gets one name and nobody else can see it. That includes you.`}</p>
@@ -1008,9 +1078,9 @@ function stageHtml(st) {
   }
 
   const a = st.assignment;
-  if (!a) return `<div class="card stage"><h2>Your match is missing</h2><p class="muted">Someone left after the draw. Ask the host to redo it.</p></div>`;
+  if (!a) return `<div class="card stage festive"><h2>Your match is missing</h2><p class="muted">Someone left after the draw. Ask the host to redo it.</p></div>`;
   if (!S.ui.revealed) {
-    return `<div class="stage wrapped">
+    return `<div class="stage wrapped festive">
       ${present(r.design)}
       <h2>Your match is wrapped</h2>
       <p class="muted">Make sure nobody is looking over your shoulder.</p>
@@ -1018,7 +1088,7 @@ function stageHtml(st) {
     </div>`;
   }
   const list = a.wishlist || [];
-  return `<div class="stage unwrapped">
+  return `<div class="stage unwrapped festive">
     <div class="tag-wrap gift-tag tag-in"><div class="tag">
       <p class="tag-label">You're buying for</p>
       <p class="tag-name">${esc(a.display_name)}</p>
@@ -1037,7 +1107,7 @@ function paintWish() {
   const w = S.draft.wish; if (!w) return;
   paint('r-wish', `<form class="card" data-form="wish" novalidate>
     <h2>Your wishlist</h2>
-    <p class="muted" style="margin-top:4px">Only your Secret Santa sees this.</p>
+    <p class="muted" style="margin-top:4px">Everyone in the room can see this.</p>
     <ul class="wish-edit">${w.items.map((v, i) => `<li>
       <input class="input" id="wish-${i}" data-in="wish" data-i="${i}" value="${esc(v)}" maxlength="140" placeholder="${i === 0 ? "Something you'd love" : 'Another idea'}" aria-label="Wishlist item ${i + 1}">
       <button type="button" class="icon-btn" data-act="wish-del" data-i="${i}" aria-label="Remove item ${i + 1}">&times;</button></li>`).join('')}</ul>
@@ -1076,17 +1146,21 @@ function peopleHtml(st) {
     <div class="card-head"><h2>Who's in</h2><span class="muted small">${drawn ? `${ready} of ${n} gifts bought` : people(n)}</span></div>
     ${drawn ? `<div class="meter" style="margin-top:10px"><i style="width:${Math.round((ready / n) * 100)}%"></i></div>` : ''}
     <ul class="people">${st.members.map((m) => {
-      let side = '';
-      if (m.is_me) side = `<button class="btn btn-sm btn-quiet" data-act="edit-tag">Edit</button>`;
-      else if (host && !drawn) {
-        side = S.ui.confirm === 'remove:' + m.user_id
-          ? `<button class="btn btn-sm btn-danger" data-act="remove-go" data-id="${esc(m.user_id)}">Remove</button><button class="btn btn-sm btn-quiet" data-act="cancel">Keep</button>`
-          : `<button class="icon-btn" data-act="remove-ask" data-id="${esc(m.user_id)}" aria-label="Remove ${esc(m.display_name)}">&times;</button>`;
-      }
-      return `<li>${avatar(m)}
-        <div class="who"><span><strong>${esc(m.display_name)}</strong>${m.username ? ` <span class="you">@${esc(m.username)}</span>` : ''}${m.is_me ? ` <span class="you">(you)</span>` : ''}${m.is_host ? ` <span class="chip">Host</span>` : ''}</span>
-          <small>${drawn ? (m.bought ? 'Gift bought' : 'Still shopping') : (m.has_wishlist ? 'Wishlist added' : 'No wishlist yet')}</small></div>
-        ${side}</li>`;
+      const open = S.ui.menuFor === m.user_id, removing = S.ui.confirm === 'remove:' + m.user_id;
+      return `<li>
+        <button class="person" data-act="person" data-id="${esc(m.user_id)}" aria-haspopup="menu" aria-expanded="${open}">
+          ${avatar(m)}
+          <span class="who"><span><strong>${esc(m.display_name)}</strong>${m.username ? ` <span class="you">@${esc(m.username)}</span>` : ''}${m.is_me ? ` <span class="you">(you)</span>` : ''}${m.is_host ? ` <span class="chip">Host</span>` : ''}</span>
+            <small>${drawn ? (m.bought ? 'Gift bought' : 'Still shopping') : (m.has_wishlist ? 'Wishlist added' : 'No wishlist yet')}</small></span>
+          <span class="caret" aria-hidden="true">&#9662;</span>
+        </button>
+        ${open ? `<div class="menu" role="menu">
+          <button role="menuitem" data-act="see-wish" data-id="${esc(m.user_id)}">View wishlist</button>
+          ${m.is_me ? `<button role="menuitem" data-act="edit-tag">Edit my name and sticker</button>` : ''}
+          ${host && !drawn && !m.is_me ? `<button role="menuitem" class="danger" data-act="remove-ask" data-id="${esc(m.user_id)}">Remove from room</button>` : ''}
+        </div>` : ''}
+        ${removing ? `<div class="confirm"><p><strong>Remove ${esc(m.display_name)} from the room?</strong> They can rejoin with the code.</p><div class="row"><button class="btn btn-sm btn-danger" data-act="remove-go" data-id="${esc(m.user_id)}">Remove</button><button class="btn btn-sm" data-act="cancel">Keep</button></div></div>` : ''}
+      </li>`;
     }).join('')}</ul>
   </div>`;
 }
@@ -1197,7 +1271,22 @@ const ACT = {
     await busy(el, async () => { await rpc('santa_set_exclusion', { p_room: roomId(), p_a: a, p_b: b, p_on: true }); S.ui.exA = S.ui.exB = ''; S.ui.rulesOpen = true; await after(); });
   },
   async 'ex-del'(el) { await busy(el, async () => { await rpc('santa_set_exclusion', { p_room: roomId(), p_a: el.dataset.a, p_b: el.dataset.b, p_on: false }); await after(); }); },
-  'remove-ask'(el) { S.ui.confirm = 'remove:' + el.dataset.id; paintRoom(); },
+  person(el) { S.ui.menuFor = S.ui.menuFor === el.dataset.id ? null : el.dataset.id; paintRoom(); },
+  async 'see-wish'(el) {
+    const id = el.dataset.id;
+    S.ui.menuFor = null; paintRoom();
+    await busy(null, async () => {
+      const w = await rpc('santa_wishlist', { p_room: roomId(), p_user: id });
+      const mine = id === S.room.me.user_id, items = w.wishlist || [];
+      openDialog(`${dlgHead(`${esc(w.display_name)}'s wishlist`)}
+        ${items.length ? `<div class="their-list"><ul style="margin-top:0">${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>`
+          : (w.wish_note ? '' : `<p class="muted">${mine ? "You haven't added anything yet." : `${esc(w.display_name)} hasn't added anything yet.`}</p>`)}
+        ${w.wish_note ? `<p class="their-note" style="margin-top:0">${esc(w.wish_note)}</p>` : ''}
+        ${mine ? `<p class="muted small">This is what everyone in the room sees. Change it under "Your wishlist".</p>` : ''}
+        <div><button class="btn" data-act="close">Close</button></div>`);
+    });
+  },
+  'remove-ask'(el) { S.ui.menuFor = null; S.ui.confirm = 'remove:' + el.dataset.id; paintRoom(); },
   async 'remove-go'(el) { await busy(el, async () => { await rpc('santa_remove_member', { p_room: roomId(), p_user: el.dataset.id }); await after(); }); },
   async 'redo-go'(el) { await busy(el, async () => { await rpc('santa_redo_draw', { p_room: roomId() }); await after(); }); },
   async 'delete-go'(el) { await busy(el, async () => { await rpc('santa_delete_room', { p_room: roomId() }); stopPoll(); S.room = null; toast('Room deleted'); go('#/'); }); },
@@ -1217,6 +1306,7 @@ const ACT = {
   },
   'edit-tag'() {
     const me = S.room.me;
+    S.ui.menuFor = null; paintRoom();
     S.ui.sticker = STICKERS.includes(me.sticker) ? me.sticker : '';
     openDialog(`${dlgHead('How you appear in this room')}
       <form class="stack" data-form="edit-tag" novalidate>
@@ -1417,6 +1507,13 @@ const INPUT = {
 function wishDirty() { S.draft.wish.dirty = true; const b = byId('wish-save'), s = byId('wish-status'); if (b) b.disabled = false; if (s) s.textContent = 'Not saved yet'; }
 function giftDirty() { S.draft.gift.dirty = true; const b = byId('gift-save'), s = byId('gift-status'); if (b) b.disabled = false; if (s) s.textContent = 'Not saved yet'; }
 
+// a click anywhere else, or Escape, closes an open name menu
+document.addEventListener('click', (e) => {
+  if (S.ui.menuFor && !e.target.closest('.person, .menu')) { S.ui.menuFor = null; if (S.route.name === 'room') paintRoom(); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && S.ui.menuFor) { S.ui.menuFor = null; if (S.route.name === 'room') paintRoom(); }
+});
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (el && ACT[el.dataset.act]) ACT[el.dataset.act](el, e);
