@@ -1,0 +1,1411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Under Wraps Secret Santa</title>
+<meta name="description" content="Secret Santa with your friends: start a room, share the invite code, vote on a budget and let the draw decide.">
+<meta name="theme-color" content="#EDF2EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C1613" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Under Wraps">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='8' y='24' width='48' height='34' rx='5' fill='%23B5212E'/%3E%3Crect x='4' y='16' width='56' height='12' rx='4' fill='%23C93A45'/%3E%3Crect x='27' y='16' width='10' height='42' fill='%231C7748'/%3E%3Cpath d='M32 16c-4-10-16-10-14-3 1 4 8 4 14 3zm0 0c4-10 16-10 14-3-1 4-8 4-14 3z' fill='%231C7748'/%3E%3C/svg%3E">
+
+<script>
+/* ─────────────────────────────────────────────────────────────────────────
+   CONNECT YOUR DATABASE
+   Paste the two values from your Supabase project (Settings > API Keys, or
+   the Connect button). The publishable key is meant to be public.
+   ───────────────────────────────────────────────────────────────────────── */
+window.UNDER_WRAPS = {
+  supabaseUrl: "https://sgjbeqmekdptacltudmh.supabase.co",
+  supabaseKey: "sb_publishable_Rjo9qyULsM2w5e_QJ_zo3A_lV4G51h9",
+  // Turn on once your Supabase project can send email (custom SMTP).
+  // It adds a "Forgot password?" link to the sign-in form.
+  passwordResetEmails: false
+};
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Caveat:wght@600;700&family=DM+Mono:wght@500&family=Figtree:wght@400..700&display=swap">
+
+<style>
+/* Layout: left-aligned, one calm column on phones and two in a room on wide
+   screens. The wrapping paper and the gift tag carry the personality;
+   everything around them stays plain. */
+:root{
+  --bg:#EDF2EF; --surface:#FFFFFF; --surface-2:#F4F7F5; --ink:#13231C; --muted:#56685E; --line:#D3DED7;
+  --accent:#B5212E; --accent-ink:#FFFFFF; --accent-soft:#F9E6E7;
+  --good:#1C7748; --good-soft:#DFF1E7; --danger:#B3261E; --focus:#2F6FD0;
+  --shadow:0 10px 26px -14px rgba(19,35,28,.35);
+  --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --f-body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --f-hand:"Caveat","Segoe Print","Bradley Hand",cursive;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0C1613; --surface:#14211C; --surface-2:#1A2A24; --ink:#E8F0EB; --muted:#9AAFA4; --line:#2A3C34;
+    --accent:#EF6570; --accent-ink:#1C0A0D; --accent-soft:#3A1B1F;
+    --good:#62CD96; --good-soft:#143023; --danger:#FF8F85; --focus:#8FB7FF;
+    --shadow:0 10px 26px -14px rgba(0,0,0,.8);
+    color-scheme:dark;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--f-body);-webkit-font-smoothing:antialiased;min-height:100dvh}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:var(--f-display);font-weight:700;line-height:1.1;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:1.3rem}
+h3{font-size:1.05rem}
+p,ul,ol,dl,dd,figure{margin:0}
+ul{padding:0;list-style:none}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.muted{color:var(--muted)}
+.small{font-size:.9rem}
+
+.wrap{max-width:1080px;margin-inline:auto;padding-block:0 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stack{display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* top bar */
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;font:800 1.25rem/1 var(--f-display);letter-spacing:-.03em;text-decoration:none}
+.brand i{width:26px;height:26px;border-radius:7px;background:var(--accent);position:relative;flex:none}
+.brand i::before,.brand i::after{content:"";position:absolute;background:var(--good)}
+.brand i::before{left:10px;top:0;bottom:0;width:6px}
+.brand i::after{top:10px;left:0;right:0;height:6px}
+
+/* buttons and fields */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:44px;padding:.55em 1.1em;border-radius:11px;border:1.5px solid var(--line);background:var(--surface);font-weight:650;cursor:pointer;text-decoration:none;line-height:1.2}
+.btn:hover{border-color:var(--muted)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{border-color:var(--accent);filter:brightness(1.06)}
+.btn-quiet{background:transparent;border-color:transparent;color:var(--muted)}
+.btn-quiet:hover{border-color:var(--line);color:var(--ink)}
+.btn-danger{color:var(--danger)}
+.btn-sm{min-height:38px;padding:.35em .85em;font-size:.92rem;border-radius:9px}
+.btn-lg{min-height:52px;padding:.7em 1.5em;font-size:1.06rem}
+.btn[disabled]{opacity:.5;cursor:not-allowed;filter:none}
+.icon-btn{width:38px;height:38px;flex:none;border-radius:9px;border:1.5px solid transparent;background:transparent;color:var(--muted);font-size:1.3rem;line-height:1;cursor:pointer}
+.icon-btn:hover{border-color:var(--line);color:var(--danger)}
+.field{display:grid;gap:6px;min-width:0}
+.field>span{font-weight:650;font-size:.93rem}
+.field small{color:var(--muted);font-size:.86rem}
+.input{width:100%;min-height:46px;padding:.55em .8em;border:1.5px solid var(--line);border-radius:11px;background:var(--surface);font-size:1rem}
+.input::placeholder{color:var(--muted);opacity:.75}
+textarea.input{min-height:92px;resize:vertical;line-height:1.45}
+.form-error{color:var(--danger);font-weight:600;font-size:.93rem}
+.form-note{background:var(--good-soft);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:.93rem}
+.switch{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer}
+.switch input{width:20px;height:20px;accent-color:var(--good);flex:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.chip{display:inline-block;padding:.15em .6em;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);font-size:.78rem;font-weight:650;color:var(--muted);vertical-align:middle}
+.chip-good{background:var(--good-soft);border-color:transparent;color:var(--good)}
+
+/* wrapping paper pieces: --paper and --ribbon come from each room's design */
+.band{position:relative;height:118px;border-radius:20px;background:var(--paper);overflow:hidden}
+.band::after{content:"";position:absolute;top:0;bottom:0;right:11%;width:28px;background:var(--ribbon);box-shadow:inset 3px 0 0 rgba(255,255,255,.2),inset -3px 0 0 rgba(0,0,0,.14)}
+.tag-wrap{filter:drop-shadow(0 8px 14px rgba(10,25,18,.2))}
+.tag{position:relative;background:var(--surface);padding:20px 22px 20px 48px;clip-path:polygon(24px 0,100% 0,100% 100%,24px 100%,0 calc(100% - 24px),0 24px)}
+.tag::before{content:"";position:absolute;left:18px;top:50%;width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.present{--s:168px;position:relative;width:var(--s);height:calc(var(--s)*1.02);flex:none}
+.present .box{position:absolute;left:7%;right:7%;top:31%;bottom:0;background:var(--paper);border-radius:3px 3px 12px 12px;overflow:hidden}
+.present .box::before,.present .lid::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:17%;margin-left:-8.5%;background:var(--ribbon);z-index:1}
+.present .box::after{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,0) 20%),linear-gradient(90deg,rgba(255,255,255,.12),rgba(0,0,0,.12))}
+.present .lid{position:absolute;left:0;right:0;top:15%;height:18%;background:var(--paper);border-radius:6px;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.present .lid::after{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(0,0,0,.08))}
+.present .bow{position:absolute;left:50%;top:16%;width:0;height:0}
+.present .bow::before,.present .bow::after{content:"";position:absolute;bottom:0;width:calc(var(--s)*.23);height:calc(var(--s)*.15);background:var(--ribbon);box-shadow:inset 0 -7px 0 rgba(0,0,0,.16)}
+.present .bow::before{right:-2px;border-radius:70% 40% 10% 70%/85% 55% 20% 60%;transform-origin:100% 100%;transform:rotate(16deg)}
+.present .bow::after{left:-2px;border-radius:40% 70% 70% 10%/55% 85% 60% 20%;transform-origin:0 100%;transform:rotate(-16deg)}
+.present .knot{position:absolute;left:50%;top:16%;width:calc(var(--s)*.1);height:calc(var(--s)*.085);margin:calc(var(--s)*-.06) 0 0 calc(var(--s)*-.05);background:var(--ribbon);border-radius:38%;box-shadow:inset 0 0 0 99px rgba(0,0,0,.14)}
+
+/* signed-out page */
+.auth{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);grid-template-areas:"hero form" "extra form";gap:20px 56px;align-items:start;padding-top:clamp(12px,5vh,56px)}
+.auth-hero{grid-area:hero}
+.auth-hero h1{font-size:clamp(2.5rem,7vw,4.4rem);font-weight:800;letter-spacing:-.045em;line-height:.96}
+.auth-hero p{margin-top:18px;font-size:1.13rem;max-width:34ch;color:var(--muted)}
+.auth-form{grid-area:form;position:sticky;top:20px}
+.auth-extra{grid-area:extra;display:flex;gap:28px;align-items:center;margin-top:14px}
+.auth-extra ul{display:grid;gap:10px;font-weight:600}
+.auth-extra li{padding-left:22px;position:relative}
+.auth-extra li::before{content:"";position:absolute;left:0;top:.5em;width:10px;height:10px;border-radius:3px;background:var(--good);transform:rotate(45deg)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--surface-2);border-radius:13px;margin-bottom:18px}
+.tabs button{min-height:42px;border:0;border-radius:10px;background:transparent;font-weight:650;cursor:pointer;color:var(--muted)}
+.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.invited{display:flex;gap:12px;align-items:center;background:var(--accent-soft);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-weight:600}
+@media (max-width:860px){
+  .auth{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "form" "extra";gap:22px}
+  .auth-form{position:static}
+  .auth-extra .present{--s:112px}
+}
+
+/* home */
+.hello{font-size:clamp(1.9rem,5vw,2.7rem);font-weight:800;letter-spacing:-.035em;margin:18px 0 20px}
+.home-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.join-row{display:flex;gap:10px;flex-wrap:wrap}
+.join-row .input{flex:1 1 170px;font-family:var(--f-mono);font-size:1.15rem;letter-spacing:.12em;text-transform:uppercase}
+.join-row .input::placeholder{letter-spacing:.12em}
+.section-title{margin:34px 0 14px;font-size:1.3rem}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:16px}
+.room-card{display:block;text-decoration:none;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-width:0}
+.room-card:hover{border-color:var(--muted)}
+.room-card .rc-paper{height:64px;background:var(--paper);position:relative}
+.room-card .rc-paper::after{content:"";position:absolute;top:0;bottom:0;right:16%;width:18px;background:var(--ribbon)}
+.room-card .rc-body{padding:14px 16px 16px;display:grid;gap:6px}
+.room-card h3{font-size:1.15rem;overflow-wrap:anywhere}
+.empty{border:1.5px dashed var(--line);border-radius:18px;padding:28px 20px;color:var(--muted)}
+
+/* create / edit / join */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:28px;align-items:start}
+.preview{position:sticky;top:20px;display:grid;gap:0}
+.preview .band{height:104px}
+.preview .tag-wrap{margin:-40px 0 0 16px;max-width:calc(100% - 32px);justify-self:start}
+.preview .tag{padding-block:14px}
+.preview .tag strong{font:700 1.15rem/1.15 var(--f-display);overflow-wrap:anywhere}
+.preview-gift{display:flex;align-items:center;gap:18px;margin:26px 0 0 8px}
+.preview-gift .present{--s:124px}
+.preview-gift p{color:var(--muted);font-size:.93rem;max-width:20ch}
+.band.sample{height:46px;border-radius:12px}
+.band.sample::after{width:16px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px}
+.money{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px}
+.design{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
+.design legend{font-weight:650;font-size:.93rem;padding:0;margin-bottom:8px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:10px}
+.swatch{aspect-ratio:1;border-radius:13px;border:0;background:var(--paper);cursor:pointer;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+.swatch::after{content:"";position:absolute;top:0;bottom:0;left:58%;width:20%;background:var(--ribbon)}
+.swatch[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:2px}
+.custom{border:1px solid var(--line);border-radius:13px;padding:10px 14px}
+.custom summary{font-weight:650;cursor:pointer;padding:4px 0}
+.custom[open] summary{margin-bottom:10px}
+.pill-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pill{min-height:38px;padding:.3em .9em;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);font-weight:600;font-size:.92rem;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.colors{display:flex;flex-wrap:wrap;gap:16px}
+.colors label{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem}
+.colors input{width:44px;height:38px;padding:2px;border:1.5px solid var(--line);border-radius:9px;background:var(--surface);cursor:pointer}
+@media (max-width:820px){
+  .split{grid-template-columns:minmax(0,1fr)}
+  .preview{display:none}
+}
+
+/* room */
+.back{display:inline-flex;align-items:center;min-height:40px;font-weight:650;color:var(--muted);text-decoration:none}
+.back:hover{color:var(--ink)}
+.room-head{margin-bottom:22px}
+.head-tag{margin:-56px 0 0 22px;max-width:min(640px,calc(100% - 44px))}
+.head-tag h1{font-size:clamp(1.6rem,4.6vw,2.4rem);font-weight:800;letter-spacing:-.035em;overflow-wrap:anywhere}
+.facts{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:12px}
+.facts dt{font-size:.82rem;color:var(--muted);font-weight:600}
+.facts dd{font-weight:700;font-variant-numeric:tabular-nums}
+.room-note{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+.room-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:18px;align-items:start}
+.col{display:grid;gap:18px;min-width:0}
+.col>section:empty{display:none}
+@media (max-width:880px){
+  .room-grid{grid-template-columns:minmax(0,1fr)}
+  .head-tag{margin-left:10px;max-width:calc(100% - 20px)}
+  .band{height:96px}
+}
+.stage{display:grid;gap:14px;justify-items:start}
+.stage-row{display:flex;gap:22px;align-items:center;width:100%}
+.stage-row .present{--s:112px}
+.stage-row>div{display:grid;gap:10px;min-width:0;justify-items:start}
+.confirm{background:var(--surface-2);border-radius:13px;padding:14px;display:grid;gap:12px;width:100%}
+.rules{width:100%;border-top:1px solid var(--line);padding-top:12px}
+.rules summary{font-weight:650;cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px}
+.rules summary::before{content:"+";font:700 1.2rem/1 var(--f-display);width:16px}
+.rules[open] summary::before{content:"\2212"}
+.rules summary::-webkit-details-marker{display:none}
+.pairs{display:grid;gap:6px;margin:10px 0}
+.pairs li{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface-2);border-radius:10px;padding:4px 4px 4px 12px;font-weight:600}
+.pair-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.pair-add select{flex:1 1 130px;min-width:0}
+.wrapped{justify-items:center;text-align:center;padding:30px 20px 26px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.wrapped .present{--s:176px;margin-bottom:6px}
+.wrapped p{max-width:34ch}
+.unwrapped{display:grid;gap:18px;padding:22px 20px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.gift-tag{max-width:440px;--tag-bg:var(--surface-2)}
+.gift-tag .tag{background:var(--surface-2);padding-block:18px}
+.tag-label{font-weight:650;color:var(--muted);font-size:.95rem}
+.tag-name{font:700 clamp(2.6rem,10vw,3.6rem)/1 var(--f-hand);margin:2px 0 4px;overflow-wrap:anywhere}
+.tag-budget{font-weight:700}
+.their-list ul{display:grid;gap:8px;margin-top:10px}
+.their-list li{padding:10px 12px;background:var(--surface-2);border-radius:10px;overflow-wrap:anywhere}
+.their-note{margin-top:10px;white-space:pre-line;color:var(--muted);overflow-wrap:anywhere}
+.shuffle{min-height:150px;display:grid;place-content:center;justify-items:center;gap:4px;width:100%}
+.shuffle-name{font:700 3rem/1.1 var(--f-hand)}
+.wish-edit{display:grid;gap:8px;margin:14px 0 10px}
+.wish-edit li{display:flex;gap:6px;align-items:center}
+.status{color:var(--muted);font-size:.9rem;font-weight:600}
+.meter{height:10px;border-radius:99px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+.meter i{display:block;height:100%;width:0;background:var(--good);border-radius:99px}
+.meter.over i{background:var(--danger)}
+.people{display:grid;gap:4px;margin-top:12px}
+.people li{display:flex;align-items:center;gap:12px;padding:8px 0;min-width:0}
+.people li+li{border-top:1px solid var(--line)}
+.avatar{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--line);font:700 1.05rem/1 var(--f-display)}
+.avatar.emoji{font-size:1.4rem}
+.who{flex:1;min-width:0;display:grid}
+.who strong{overflow-wrap:anywhere}
+.who small{color:var(--muted)}
+.you{color:var(--muted);font-weight:600;font-size:.86rem}
+.code{font:500 clamp(1.7rem,6.4vw,2.2rem)/1.1 var(--f-mono);letter-spacing:.08em;margin:10px 0 14px;user-select:all}
+.tools{display:grid;gap:10px;justify-items:start}
+.stickers{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px}
+.stickers button{aspect-ratio:1;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);font-size:1.4rem;cursor:pointer}
+.stickers button[aria-pressed="true"]{border-color:var(--ink);background:var(--surface-2);box-shadow:inset 0 0 0 1.5px var(--ink)}
+
+/* budget vote + meetup date */
+.vote{border:0;padding:0;margin:0;min-width:0;display:grid;gap:10px}
+.vote legend{font-weight:650;font-size:.93rem;padding:0;margin-bottom:8px}
+.pick{position:relative;display:inline-flex}
+.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.pick span{display:inline-flex;align-items:center;min-height:44px;padding:.4em 1.15em;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);font-weight:700;font-variant-numeric:tabular-nums}
+.pick input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.pick input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
+.vote-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
+.vote-opt{position:relative;overflow:hidden;display:grid;gap:2px;justify-items:start;text-align:left;padding:12px 14px 17px;border-radius:13px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer}
+.vote-opt:hover{border-color:var(--muted)}
+.vote-opt strong{font:700 1.35rem/1.1 var(--f-display);font-variant-numeric:tabular-nums}
+.vote-opt small{color:var(--muted);font-weight:600}
+.vote-opt i{position:absolute;left:0;bottom:0;height:5px;background:var(--good);border-radius:0 5px 0 0}
+.vote-opt[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.inline-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.inline-form .input{flex:1 1 150px;max-width:230px}
+.dates{display:grid;gap:8px}
+.dates li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;background:var(--surface-2);border-radius:12px}
+.dates .when{flex:1 1 140px;display:grid;min-width:0}
+.dates .when small{color:var(--muted)}
+.meet-date{font:800 clamp(1.6rem,5vw,2.1rem)/1.1 var(--f-display);letter-spacing:-.03em}
+
+/* dialog + toast */
+dialog{border:0;padding:0;border-radius:20px;background:var(--surface);color:var(--ink);width:min(580px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(6,14,11,.6)}
+.dlg{padding:22px;display:grid;gap:16px}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#toasts{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom,0px));display:grid;justify-items:center;gap:8px;pointer-events:none;z-index:50;padding-inline:16px}
+.toast{background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-weight:600;max-width:440px;box-shadow:var(--shadow)}
+.toast.bad{background:var(--danger);color:#fff}
+@media (prefers-color-scheme:dark){.toast.bad{color:#1C0A0D}}
+.splash{min-height:60dvh;display:grid;place-content:center;justify-items:center;gap:14px;color:var(--muted)}
+.setup{max-width:640px;margin-top:24px}
+.setup ol{padding-left:20px;display:grid;gap:8px;margin-top:12px}
+.setup code{font-family:var(--f-mono);background:var(--surface-2);padding:.1em .35em;border-radius:6px;font-size:.92em}
+
+@media (prefers-reduced-motion:no-preference){
+  .tag-in{animation:tag-in .5s cubic-bezier(.2,.9,.3,1.2) both}
+  @keyframes tag-in{from{opacity:0;transform:translateY(22px) rotate(-4deg)}to{opacity:1;transform:none}}
+  .wrapped .present{animation:settle .6s cubic-bezier(.3,1.4,.5,1) both}
+  @keyframes settle{from{transform:translateY(-14px) rotate(-3deg)}to{transform:none}}
+  .wrapped:hover .present .lid{transform:translateY(-3px) rotate(-1.5deg)}
+  .present .lid{transition:transform .2s}
+}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap"><div class="splash"><p>Loading Under Wraps</p></div></div></div>
+<dialog id="dlg"></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">Under Wraps needs JavaScript turned on.</p></noscript>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script>
+(() => {
+'use strict';
+
+// ───────────────────────── basics ─────────────────────────
+const CFG = window.UNDER_WRAPS || {};
+const app = document.getElementById('app');
+const dlg = document.getElementById('dlg');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const byId = (id) => document.getElementById(id);
+
+let sb = null;
+const S = {
+  ready: false, session: null, me: null, bootError: '', recovery: false,
+  route: { name: 'home' }, rooms: null, join: null,
+  room: null, roomRaw: '', ui: {}, draft: { wish: null, gift: null },
+  formDesign: null,
+};
+
+function toast(msg, bad) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (bad ? ' bad' : '');
+  t.textContent = msg;
+  byId('toasts').append(t);
+  setTimeout(() => t.remove(), bad ? 6000 : 3500);
+}
+
+function friendly(error) {
+  const code = error.code || '', msg = error.message || '';
+  if (code === 'PGRST202' || code === '42883') return 'The database is not set up yet. Run supabase-setup.sql in your Supabase project, then reload this page.';
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) return "Can't reach the server. Check your connection and try again.";
+  return msg || 'That did not work. Try again.';
+}
+const READS = new Set(['santa_me', 'santa_my_rooms', 'santa_peek_room', 'santa_room_state']);
+let writes = 0; // bumped around every write, so a read that overlapped one can be redone
+async function rpc(fn, args) {
+  const write = !READS.has(fn);
+  if (write) writes++;
+  try {
+    const { data, error } = await sb.rpc(fn, args || {});
+    if (error) { const e = new Error(friendly(error)); e.code = error.code; throw e; }
+    return data;
+  } finally { if (write) writes++; }
+}
+function authMsg(error) {
+  const map = {
+    invalid_credentials: "That email and password don't match.",
+    user_already_exists: 'There is already an account with that email. Sign in instead.',
+    email_exists: 'There is already an account with that email. Sign in instead.',
+    email_not_confirmed: 'Confirm your email first. The link is in your inbox.',
+    over_email_send_rate_limit: 'Too many emails were sent just now. Wait a few minutes and try again.',
+    email_address_not_authorized: 'This site cannot send email yet. Ask the person who runs it.',
+    same_password: 'Pick a password you have not used here before.',
+  };
+  return map[error.code] || friendly(error);
+}
+async function busy(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); }
+  catch (e) { toast(e.message, true); }
+  finally { if (btn && btn.isConnected) btn.disabled = false; }
+}
+function formError(form, msg) {
+  const p = form.querySelector('.form-error');
+  if (p) { p.textContent = msg; p.hidden = !msg; } else if (msg) toast(msg, true);
+}
+const values = (form) => Object.fromEntries(new FormData(form));
+const store = { // private windows can refuse storage; the site works without it
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+
+// ───────────────────────── formatting ─────────────────────────
+const CURRENCIES = ['USD', 'CAD', 'MXN', 'EUR', 'GBP', 'AUD', 'JPY', 'PHP', 'INR', 'BRL'];
+function money(amount, cur) {
+  if (amount == null || amount === '') return '';
+  const n = Number(amount);
+  try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur || 'USD', maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); }
+  catch { return n + ' ' + (cur || ''); }
+}
+function parseDate(s) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function niceDate(s) { const d = parseDate(s); return d ? d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : ''; }
+function countdown(s) {
+  const d = parseDate(s); if (!d) return '';
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const n = Math.round((d - t) / 864e5);
+  return n > 1 ? `in ${n} days` : n === 1 ? 'tomorrow' : n === 0 ? 'today' : n === -1 ? 'yesterday' : `${-n} days ago`;
+}
+const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const showCode = (c) => (c ? c.slice(0, 4) + '-' + c.slice(4) : '');
+const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
+
+// ───────────────────────── designs ─────────────────────────
+const STICKERS = ['🎅', '🤶', '🧝', '🦌', '⛄', '🎄', '🎁', '🧦', '🍪', '🔔', '❄️', '⭐', '🧣', '🐧', '🕯️', '🥛'];
+const PATTERNS = { stripes: 'Stripes', dots: 'Dots', plaid: 'Plaid', diamonds: 'Diamonds', trees: 'Trees', snow: 'Snowflakes', solid: 'Plain' };
+const PRESETS = [
+  { id: 'candy', name: 'Candy cane', pattern: 'stripes', a: '#C4202F', b: '#FFF6F2', ribbon: '#17633E' },
+  { id: 'evergreen', name: 'Evergreen', pattern: 'trees', a: '#17503A', b: '#8FCBA8', ribbon: '#D9A441' },
+  { id: 'midnight', name: 'Midnight snow', pattern: 'snow', a: '#172A4F', b: '#DCE8FF', ribbon: '#C3CAD6' },
+  { id: 'kraft', name: 'Kraft paper', pattern: 'dots', a: '#B98B5E', b: '#F6E7D0', ribbon: '#B5212E' },
+  { id: 'tartan', name: 'Tartan', pattern: 'plaid', a: '#8E1B24', b: '#0F3B2A', ribbon: '#E0B34A' },
+  { id: 'plum', name: 'Sugar plum', pattern: 'diamonds', a: '#5B2A6E', b: '#D9A4CB', ribbon: '#F2D06B' },
+  { id: 'ginger', name: 'Gingerbread', pattern: 'dots', a: '#7A4A26', b: '#FFF3E0', ribbon: '#D6455A' },
+  { id: 'frost', name: 'Frost', pattern: 'snow', a: '#DCEAF2', b: '#7FAFCB', ribbon: '#C4202F' },
+];
+const HEX = /^#[0-9a-f]{6}$/i;
+// Designs come from other people's rooms, so every value is checked before it reaches a style attribute.
+function cleanDesign(d) {
+  const base = PRESETS[0];
+  d = d && typeof d === 'object' ? d : {};
+  return {
+    pattern: Object.hasOwn(PATTERNS, d.pattern) ? d.pattern : base.pattern,
+    a: HEX.test(d.a) ? d.a : base.a,
+    b: HEX.test(d.b) ? d.b : base.b,
+    ribbon: HEX.test(d.ribbon) ? d.ribbon : base.ribbon,
+  };
+}
+const tile = (svg, w, h, a) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${svg}</svg>`)}") 0 0/${w}px ${h}px, ${a}`;
+function paperBg(design) {
+  const { pattern, a, b } = cleanDesign(design);
+  switch (pattern) {
+    case 'stripes': return `repeating-linear-gradient(135deg, ${a} 0 16px, ${b} 16px 22px, ${a} 22px 38px, ${b} 38px 54px)`;
+    case 'dots': return `radial-gradient(circle, ${b} 0 4.5px, transparent 5.5px) 0 0/26px 26px, radial-gradient(circle, ${b} 0 4.5px, transparent 5.5px) 13px 13px/26px 26px, ${a}`;
+    case 'plaid': return `repeating-linear-gradient(0deg, ${b}AA 0 12px, transparent 12px 38px), repeating-linear-gradient(90deg, ${b}AA 0 12px, transparent 12px 38px), repeating-linear-gradient(0deg, transparent 0 23px, #FFFFFF55 23px 25px, transparent 25px 38px), repeating-linear-gradient(90deg, transparent 0 23px, #FFFFFF55 23px 25px, transparent 25px 38px), ${a}`;
+    case 'diamonds': return tile(`<path d='M15 3 27 15 15 27 3 15Z' fill='${b}'/>`, 30, 30, a);
+    case 'trees': return tile(`<g fill='${b}'><path d='M12 4l7 10h-4l6 9H3l6-9H5z'/><path d='M10.5 23h3v4h-3z'/><path d='M36 32l7 10h-4l6 9H27l6-9h-4z'/><path d='M34.5 51h3v4h-3z'/></g>`, 48, 56, a);
+    case 'snow': return tile(`<g stroke='${b}' stroke-width='1.8' stroke-linecap='round'><path d='M14 6v16M7.1 10l13.8 8M7.1 18l13.8-8'/><path d='M40 35v10M35.7 37.5l8.6 5M35.7 42.5l8.6-5'/></g><circle cx='40' cy='12' r='1.9' fill='${b}'/><circle cx='13' cy='41' r='1.9' fill='${b}'/>`, 54, 54, a);
+    default: return a;
+  }
+}
+const paperStyle = (design) => esc(`--paper:${paperBg(design)};--ribbon:${cleanDesign(design).ribbon}`);
+const present = (design, attr = '') => `<div class="present" ${attr} style="${paperStyle(design)}" aria-hidden="true"><div class="box"></div><div class="lid"></div><i class="bow"></i><i class="knot"></i></div>`;
+const sameDesign = (x, y) => { const p = cleanDesign(x), q = cleanDesign(y); return p.pattern === q.pattern && p.a.toLowerCase() === q.a.toLowerCase() && p.b.toLowerCase() === q.b.toLowerCase() && p.ribbon.toLowerCase() === q.ribbon.toLowerCase(); };
+function avatar(m) {
+  return STICKERS.includes(m.sticker)
+    ? `<span class="avatar emoji" aria-hidden="true">${m.sticker}</span>`
+    : `<span class="avatar" aria-hidden="true">${esc((m.display_name || '?').trim().charAt(0).toUpperCase())}</span>`;
+}
+
+// ───────────────────────── boot, auth, routing ─────────────────────────
+function boot() {
+  if (!CFG.supabaseUrl || !CFG.supabaseKey || !window.supabase) return setView(viewSetup());
+  sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+  S.route = parseRoute();
+  // Supabase asks that nothing else is awaited inside this callback, so hand off.
+  sb.auth.onAuthStateChange((event, session) => { setTimeout(() => onAuth(event, session), 0); });
+  window.addEventListener('hashchange', () => { S.route = parseRoute(); closeDialog(); render(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.route.name === 'room') refreshRoom(); });
+  setTimeout(() => { if (!S.ready) { S.ready = true; S.bootError = "Can't reach the server. Check your connection and reload."; render(); } }, 10000);
+}
+
+async function onAuth(event, session) {
+  const before = S.session?.user?.id || null;
+  S.session = session;
+  if (event === 'PASSWORD_RECOVERY') S.recovery = true;
+  if (!session) {
+    S.me = null; S.rooms = null; S.room = null; S.roomRaw = ''; S.ready = true; S.bootError = '';
+    stopPoll();
+    return render();
+  }
+  if (before === session.user.id && S.me) return; // token refresh or tab refocus
+  try { S.me = await rpc('santa_me'); S.bootError = ''; }
+  catch (e) { S.bootError = e.message; }
+  S.ready = true;
+  const pending = store.get('uw-join');
+  store.del('uw-join');
+  if (pending && normCode(pending).length === 8 && S.route.name === 'home') { location.hash = '#/join/' + normCode(pending); return; }
+  render();
+}
+
+function parseRoute() {
+  const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  if (a === 'room' && /^[0-9a-f-]{36}$/i.test(b || '')) return { name: 'room', id: b.toLowerCase() };
+  if (a === 'join' && normCode(b).length === 8) return { name: 'join', code: normCode(b) };
+  if (a === 'new') return { name: 'new' };
+  return { name: 'home' };
+}
+const go = (hash) => { if (location.hash === hash) { S.route = parseRoute(); render(); } else location.hash = hash; };
+
+let painted = {};
+let lastView = '';
+function setView(html, key) {
+  app.innerHTML = html;
+  painted = {};
+  if (key !== lastView) { window.scrollTo(0, 0); lastView = key; }
+}
+function paint(id, html) {
+  const el = byId(id);
+  if (!el || painted[id] === html) return;
+  painted[id] = html;
+  el.innerHTML = html;
+}
+const shell = (inner) => `<div class="wrap">
+  <header class="bar">
+    <a class="brand" href="#/"><i></i>Under Wraps</a>
+    ${S.me?.name ? `<button class="btn btn-sm" data-act="account">${esc(S.me.name)}</button>` : ''}
+  </header>
+  <main>${inner}</main>
+</div>`;
+
+function render() {
+  if (!sb) return;
+  if (S.route.name !== 'room') stopPoll();
+  document.title = 'Under Wraps Secret Santa';
+  if (!S.ready) return setView(`<div class="wrap"><div class="splash"><p>Loading Under Wraps</p></div></div>`, 'splash');
+  if (S.recovery) return setView(viewNewPassword(), 'recovery');
+  if (!S.session) {
+    if (S.route.name === 'join') store.set('uw-join', S.route.code);
+    return setView(viewAuth(), 'auth');
+  }
+  if (S.bootError) return setView(shell(`<div class="card setup"><h2>Something is not connected</h2><p class="muted" style="margin-top:8px">${esc(S.bootError)}</p><div class="row" style="margin-top:14px"><button class="btn" data-act="reload">Reload</button><button class="btn btn-quiet" data-act="signout">Sign out</button></div></div>`), 'booterr');
+  if (!S.me?.name) return setView(viewName(), 'name');
+  if (S.route.name === 'new') return showNew();
+  if (S.route.name === 'join') return showJoin(S.route.code);
+  if (S.route.name === 'room') return showRoom(S.route.id);
+  return showHome();
+}
+
+// ───────────────────────── signed-out views ─────────────────────────
+function viewSetup() {
+  return `<div class="wrap"><header class="bar"><span class="brand"><i></i>Under Wraps</span></header>
+  <div class="card setup">
+    <h2>Connect the database to finish setup</h2>
+    <p class="muted" style="margin-top:8px">This page is the whole site. It needs a free Supabase project to hold accounts and rooms.</p>
+    <ol>
+      <li>Create a project at supabase.com.</li>
+      <li>Open the SQL Editor, paste in <code>supabase-setup.sql</code> and run it.</li>
+      <li>Under Authentication, in the sign-in providers, open Email and turn off <strong>Confirm email</strong>.</li>
+      <li>Copy the project URL and the publishable key into the <code>UNDER_WRAPS</code> block at the top of this file.</li>
+    </ol>
+  </div></div>`;
+}
+
+function viewAuth() {
+  const tab = S.ui.authTab || 'signup';
+  const invited = store.get('uw-join');
+  const demo = PRESETS[0];
+  let form;
+  if (tab === 'forgot') {
+    form = `<form class="stack" data-form="forgot" novalidate>
+      <h2>Reset your password</h2>
+      <p class="muted">Enter your email and we'll send a link to set a new one.</p>
+      <label class="field"><span>Email</span><input class="input" id="fp-email" name="email" type="email" autocomplete="email" required></label>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="btn btn-primary">Send reset link</button>
+      <button type="button" class="btn btn-quiet" data-act="tab" data-tab="signin">Back to sign in</button>
+    </form>`;
+  } else if (tab === 'signin') {
+    form = `<form class="stack" data-form="signin" novalidate>
+      ${S.ui.authNote ? `<p class="form-note">${esc(S.ui.authNote)}</p>` : ''}
+      <label class="field"><span>Email</span><input class="input" id="si-email" name="email" type="email" autocomplete="email" required></label>
+      <label class="field"><span>Password</span><input class="input" id="si-password" name="password" type="password" autocomplete="current-password" required></label>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="btn btn-primary btn-lg">Sign in</button>
+      ${CFG.passwordResetEmails ? `<button type="button" class="btn btn-quiet" data-act="tab" data-tab="forgot">Forgot password?</button>` : ''}
+    </form>`;
+  } else {
+    form = `<form class="stack" data-form="signup" novalidate>
+      <label class="field"><span>Your name</span><input class="input" id="su-name" name="fullname" autocomplete="given-name" maxlength="40" required><small>This is what your friends see.</small></label>
+      <label class="field"><span>Email</span><input class="input" id="su-email" name="email" type="email" autocomplete="email" required></label>
+      <label class="field"><span>Password</span><input class="input" id="su-password" name="password" type="password" autocomplete="new-password" minlength="6" required><small>At least 6 characters.</small></label>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="btn btn-primary btn-lg">Create account</button>
+    </form>`;
+  }
+  return `<div class="wrap">
+  <header class="bar"><span class="brand"><i></i>Under Wraps</span></header>
+  <main class="auth">
+    <div class="auth-hero">
+      <h1>Secret Santa, kept under wraps.</h1>
+      <p>Start a room, share the invite code, vote on the budget and let the draw decide. Only you see who you're buying for.</p>
+    </div>
+    <div class="auth-form card">
+      ${invited ? `<div class="invited"><span>You're invited to a room. Create an account or sign in to join it.</span></div>` : ''}
+      ${tab === 'forgot' ? '' : `<div class="tabs">
+        <button type="button" aria-pressed="${tab === 'signup'}" data-act="tab" data-tab="signup">Create account</button>
+        <button type="button" aria-pressed="${tab === 'signin'}" data-act="tab" data-tab="signin">Sign in</button>
+      </div>`}
+      ${form}
+    </div>
+    <div class="auth-extra">
+      ${present(demo)}
+      <ul>
+        <li>Friends join with an invite code</li>
+        <li>Everyone votes on the budget</li>
+        <li>Pick your own wrapping paper</li>
+        <li>Keep couples from drawing each other</li>
+      </ul>
+    </div>
+  </main></div>`;
+}
+
+function viewNewPassword() {
+  return `<div class="wrap"><header class="bar"><span class="brand"><i></i>Under Wraps</span></header>
+  <form class="card stack setup" data-form="newpass" novalidate>
+    <h2>Set a new password</h2>
+    <label class="field"><span>New password</span><input class="input" id="np-password" name="password" type="password" autocomplete="new-password" minlength="6" required><small>At least 6 characters.</small></label>
+    <p class="form-error" role="alert" hidden></p>
+    <button class="btn btn-primary">Save password</button>
+  </form></div>`;
+}
+
+function viewName() {
+  return shell(`<form class="card stack setup" data-form="name" novalidate>
+    <h2>What should your friends call you?</h2>
+    <label class="field"><span>Your name</span><input class="input" id="nm-name" name="fullname" maxlength="40" required autofocus></label>
+    <p class="form-error" role="alert" hidden></p>
+    <button class="btn btn-primary">Save name</button>
+  </form>`);
+}
+
+// ───────────────────────── home ─────────────────────────
+function roomsHtml() {
+  if (S.rooms === null) return `<p class="muted">Loading your rooms</p>`;
+  if (!S.rooms.length) return `<div class="empty"><strong>No rooms yet.</strong> Start one for your group, or enter an invite code a friend sent you.</div>`;
+  return `<div class="rooms">${S.rooms.map((r) => `
+    <a class="room-card" href="#/room/${esc(r.id)}">
+      <div class="rc-paper" style="${paperStyle(r.design)}"></div>
+      <div class="rc-body">
+        <h3>${esc(r.name)}</h3>
+        <p class="muted small">${[people(r.member_count), r.budget_amount != null ? money(r.budget_amount, r.budget_currency) : '', r.exchange_date ? niceDate(r.exchange_date) : ''].filter(Boolean).map(esc).join(', ')}</p>
+        <p>${r.status === 'drawn' ? `<span class="chip chip-good">Names drawn</span>` : `<span class="chip">Waiting for the draw</span>`} ${r.is_host ? `<span class="chip">You host</span>` : ''}</p>
+      </div>
+    </a>`).join('')}</div>`;
+}
+async function showHome() {
+  setView(shell(`
+    <h1 class="hello">Hi, ${esc(S.me.name)}</h1>
+    <div class="home-top">
+      <form class="card stack" data-form="find" novalidate>
+        <h2>Got an invite code?</h2>
+        <div class="join-row">
+          <input class="input" id="find-code" name="code" placeholder="ABCD-2345" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invite code">
+          <button class="btn btn-primary">Find room</button>
+        </div>
+        <p class="form-error" role="alert" hidden></p>
+      </form>
+      <div class="card stack">
+        <h2>Hosting this year?</h2>
+        <p class="muted">Pick the wrapping paper and send out the code. The group votes on the budget.</p>
+        <div><a class="btn" href="#/new">Start a room</a></div>
+      </div>
+    </div>
+    <h2 class="section-title">Your rooms</h2>
+    <div id="rooms"></div>`), 'home');
+  paint('rooms', roomsHtml());
+  try { S.rooms = await rpc('santa_my_rooms'); }
+  catch (e) { S.rooms = S.rooms || []; toast(e.message, true); }
+  if (S.route.name === 'home') paint('rooms', roomsHtml());
+}
+
+// ───────────────────────── room form (create + edit) ─────────────────────────
+function designPicker() {
+  const d = S.formDesign;
+  const isPreset = PRESETS.some((p) => sameDesign(p, d));
+  return `<fieldset class="design">
+    <legend>Wrapping paper</legend>
+    <div class="band sample" data-paper style="${paperStyle(d)}"></div>
+    <div class="swatches">${PRESETS.map((p) => `<button type="button" class="swatch" data-act="preset" data-id="${p.id}" aria-pressed="${sameDesign(p, d)}" style="${paperStyle(p)}" title="${esc(p.name)}"><span class="sr">${esc(p.name)}</span></button>`).join('')}</div>
+    <details class="custom" ${isPreset ? '' : 'open'}>
+      <summary>Design your own</summary>
+      <div class="pill-row">${Object.entries(PATTERNS).map(([k, label]) => `<button type="button" class="pill" data-act="pattern" data-id="${k}" aria-pressed="${d.pattern === k}">${label}</button>`).join('')}</div>
+      <div class="colors">
+        <label><input type="color" id="dc-a" data-in="dcolor" data-k="a" value="${d.a}">Paper</label>
+        <label><input type="color" id="dc-b" data-in="dcolor" data-k="b" value="${d.b}">Pattern</label>
+        <label><input type="color" id="dc-ribbon" data-in="dcolor" data-k="ribbon" value="${d.ribbon}">Ribbon</label>
+      </div>
+    </details>
+  </fieldset>`;
+}
+function syncDesign() {
+  const d = S.formDesign;
+  document.querySelectorAll('[data-paper]').forEach((el) => { el.style.setProperty('--paper', paperBg(d)); el.style.setProperty('--ribbon', d.ribbon); });
+  document.querySelectorAll('.swatch').forEach((b) => b.setAttribute('aria-pressed', sameDesign(PRESETS.find((p) => p.id === b.dataset.id), d)));
+  document.querySelectorAll('.pill[data-act="pattern"]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === d.pattern));
+  for (const k of ['a', 'b', 'ribbon']) { const i = byId('dc-' + k); if (i && i.value.toLowerCase() !== d[k].toLowerCase()) i.value = d[k]; }
+}
+const VOTE_PRESETS = [20, 50, 100];
+function voteFields(prefix, cur) {
+  return `<fieldset class="vote">
+    <legend>Your budget vote</legend>
+    <div class="pill-row" style="margin:0">
+      ${VOTE_PRESETS.map((a) => `<label class="pick"><input type="radio" name="vote" value="${a}" data-in="votepick"><span data-amt="${a}">${esc(money(a, cur))}</span></label>`).join('')}
+      <label class="pick"><input type="radio" name="vote" value="custom" data-in="votepick"><span>Custom</span></label>
+    </div>
+    <input class="input" id="${prefix}-custom" name="customvote" inputmode="decimal" placeholder="Your amount" aria-label="Custom budget amount" style="max-width:220px" hidden>
+    <small class="muted">The amount with the most votes becomes the budget. You can change your vote until names are drawn.</small>
+  </fieldset>`;
+}
+const toAmount = (raw) => { const t = String(raw ?? '').replace(/[^0-9.]/g, ''); return t === '' ? NaN : Number(t); };
+function readVote(form) {
+  const v = values(form);
+  if (!v.vote) throw new Error('Pick a budget to vote for.');
+  const n = v.vote === 'custom' ? toAmount(v.customvote) : Number(v.vote);
+  if (!isFinite(n) || n < 1 || n > 100000) throw new Error('Enter your custom amount as a number, like 35.');
+  return Math.round(n * 100) / 100;
+}
+function roomFields(v, mode) {
+  const cur = v.budget_currency || 'USD';
+  const fixed = mode === 'edit' && S.room?.room.status === 'drawn';
+  return `
+    <label class="field"><span>Room name</span><input class="input" id="rf-name" name="name" data-in="rname" maxlength="60" required value="${esc(v.name || '')}" placeholder="Friendsmas 2026"></label>
+    <label class="field" style="max-width:230px"><span>Currency</span>
+      <select class="input" id="rf-currency" name="currency" data-in="rcurrency" ${fixed ? 'disabled' : ''}>${CURRENCIES.map((c) => `<option ${c === cur ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      ${fixed ? '<small>Fixed once names are drawn.</small>' : ''}
+    </label>
+    ${mode === 'create' ? voteFields('rf', cur) : ''}
+    <label class="field"><span>Note for the group</span><textarea class="input" id="rf-note" name="note" maxlength="500" placeholder="House rules, like no gag gifts">${esc(v.note || '')}</textarea></label>
+    ${designPicker()}`;
+}
+function readRoomForm(form, mode) {
+  const v = values(form);
+  if (!String(v.name || '').trim()) throw new Error('Give the room a name.');
+  const args = { p_name: v.name, p_budget_currency: v.currency || S.room?.room.budget_currency || 'USD', p_note: v.note || '', p_design: cleanDesign(S.formDesign) };
+  if (mode === 'create') args.p_budget_vote = readVote(form);
+  return args;
+}
+function showNew() {
+  S.formDesign = cleanDesign(PRESETS[0]);
+  setView(shell(`
+    <a class="back" href="#/">Back to your rooms</a>
+    <h1 class="hello" style="margin-top:6px">Start a room</h1>
+    <div class="split">
+      <form class="card stack" data-form="create" novalidate>
+        ${roomFields({}, 'create')}
+        <p class="form-error" role="alert" hidden></p>
+        <div class="row"><button class="btn btn-primary btn-lg">Create room</button><a class="btn btn-quiet" href="#/">Cancel</a></div>
+      </form>
+      <div class="preview" data-paper style="${paperStyle(S.formDesign)}" aria-hidden="true">
+        <div class="band"></div>
+        <div class="tag-wrap"><div class="tag"><strong id="pv-name">Friendsmas 2026</strong></div></div>
+        <div class="preview-gift">${present(S.formDesign, 'data-paper')}<p>Everyone's match arrives wrapped like this.</p></div>
+      </div>
+    </div>`), 'new');
+}
+
+// ───────────────────────── join by code ─────────────────────────
+async function showJoin(code) {
+  setView(shell(`<a class="back" href="#/">Back to your rooms</a><div id="join"><p class="muted" style="margin-top:12px">Looking up ${esc(showCode(code))}</p></div>`), 'join:' + code);
+  let r;
+  try { r = await rpc('santa_peek_room', { p_code: code }); }
+  catch (e) {
+    if (S.route.name !== 'join' || S.route.code !== code) return;
+    return paint('join', `<div class="card stack setup"><h2>That code didn't work</h2><p class="muted">${esc(e.message)}</p><div><a class="btn" href="#/">Try another code</a></div></div>`);
+  }
+  if (S.route.name !== 'join' || S.route.code !== code) return;
+  if (r.is_member) return go('#/room/' + r.id);
+  S.join = { code, room: r };
+  const blocked = r.status === 'drawn' ? 'Names are already drawn in this room. Ask the host to redo the draw so you can join.' : r.locked ? 'This room is locked. Ask the host to unlock it.' : '';
+  paint('join', `
+    <div class="room-head" style="margin-top:8px">
+      <div class="band" style="${paperStyle(r.design)}"></div>
+      <div class="tag-wrap head-tag"><div class="tag">
+        <p class="muted small">${esc(r.host_name || 'A friend')} invited you to</p>
+        <h1>${esc(r.name)}</h1>
+        <p class="muted" style="margin-top:8px">${esc(people(r.member_count))} so far</p>
+      </div></div>
+    </div>
+    ${blocked ? `<div class="card stack setup"><p>${esc(blocked)}</p><div><a class="btn" href="#/">Back to your rooms</a></div></div>` : `
+    <form class="card stack setup" data-form="join" novalidate>
+      <label class="field"><span>Your name in this room</span><input class="input" id="jn-name" name="fullname" maxlength="40" required value="${esc(S.me.name)}"><small>Use a name everyone will recognize.</small></label>
+      ${voteFields('jn', r.budget_currency)}
+      <p class="form-error" role="alert" hidden></p>
+      <div class="row"><button class="btn btn-primary btn-lg">Join room</button><a class="btn btn-quiet" href="#/">Not now</a></div>
+    </form>`}`);
+}
+
+// ───────────────────────── room ─────────────────────────
+let pollTimer = null, refreshing = null, again = false;
+function startPoll() { stopPoll(); pollTimer = setInterval(() => { if (!document.hidden) refreshRoom(); }, 4000); }
+function stopPoll() { clearInterval(pollTimer); pollTimer = null; }
+
+function showRoom(id) {
+  if (!S.room || S.room.room.id !== id) { S.room = null; S.roomRaw = ''; S.ui = { authTab: S.ui.authTab }; S.draft = { wish: null, gift: null }; }
+  setView(shell(`
+    <a class="back" href="#/">Back to your rooms</a>
+    <div id="room-body">
+      <header class="room-head" id="r-head"></header>
+      <div class="room-grid">
+        <div class="col"><section id="r-stage"></section><section id="r-budget"></section><section id="r-meetup"></section><section id="r-gift"></section><section id="r-wish"></section></div>
+        <div class="col"><section id="r-people"></section><section id="r-invite"></section><section id="r-tools"></section></div>
+      </div>
+    </div>`), 'room:' + id);
+  if (S.room) { paintRoom(); paintWish(); paintGift(); } else paint('r-head', `<p class="muted">Opening the room</p>`);
+  refreshRoom();
+  startPoll();
+}
+
+// One refresh at a time. Callers can await it and get state that is newer than their last write.
+function refreshRoom() {
+  if (S.route.name !== 'room') return Promise.resolve();
+  if (refreshing) { again = true; return refreshing; }
+  refreshing = (async () => {
+    do {
+      again = false;
+      const id = S.route.id, seen = writes;
+      try {
+        const st = await rpc('santa_room_state', { p_room: id });
+        if (writes !== seen) { again = true; continue; }
+        if (S.route.name === 'room' && S.route.id === id) applyRoom(st);
+      } catch (e) {
+        if (S.route.name !== 'room' || S.route.id !== id) break;
+        if (/not in this room/i.test(e.message)) {
+          stopPoll();
+          toast(S.room ? 'You are no longer in that room.' : 'That room is not available to you.', !S.room);
+          S.room = null;
+          go('#/');
+        } else if (!S.room) {
+          paint('r-head', `<div class="card stack setup"><h2>The room didn't load</h2><p class="muted">${esc(e.message)}</p><div><button class="btn" data-act="reload">Reload</button></div></div>`);
+        }
+        break;
+      }
+    } while (again && S.route.name === 'room');
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+function applyRoom(st) {
+  const raw = JSON.stringify(st);
+  const first = !S.room;
+  if (!first && raw === S.roomRaw) return;
+  const before = S.room?.room.status;
+  S.room = st; S.roomRaw = raw;
+  document.title = st.room.name + ' | Under Wraps';
+  if (before && before !== st.room.status) {
+    S.ui.revealed = false; S.ui.confirm = null;
+    S.draft.gift = null;
+    if (st.room.status === 'drawn' && !S.ui.quietDraw) toast('Names are drawn. Unwrap your match.');
+    if (st.room.status === 'open') toast('The host reset the draw.');
+  }
+  // drafts follow the server until the person starts typing
+  const w = S.draft.wish;
+  if (!w || !w.dirty) {
+    const items = [...st.me.wishlist]; while (items.length < 3) items.push('');
+    const next = { items, note: st.me.wish_note, dirty: false, saved: w?.saved || false };
+    const changed = !w || JSON.stringify([w.items, w.note]) !== JSON.stringify([next.items, next.note]);
+    S.draft.wish = next;
+    if (changed) paintWish();
+  }
+  const g = S.draft.gift;
+  const showGift = st.room.status === 'drawn' && !!st.assignment;
+  if (!showGift) { S.draft.gift = null; paintGift(); }
+  else if (!g || !g.dirty) {
+    const next = { ideas: st.gift.ideas || '', spent: st.gift.spent == null ? '' : String(st.gift.spent), dirty: false, saved: g?.saved || false };
+    const changed = !g || g.ideas !== next.ideas || g.spent !== next.spent;
+    S.draft.gift = next;
+    if (changed) paintGift();
+  }
+  if (showGift) { // keep the live bits current without touching what is being typed
+    const m = byId('gift-meter'); if (m) m.innerHTML = meterHtml(S.draft.gift.spent);
+    const b = byId('gift-bought'); if (b && document.activeElement !== b) b.checked = !!st.me.bought;
+  }
+  paintRoom();
+}
+
+function paintRoom() {
+  const st = S.room; if (!st) return;
+  paint('r-head', headHtml(st));
+  paintLive('r-stage', stageHtml(st));
+  paintLive('r-budget', budgetHtml(st));
+  paintLive('r-meetup', meetupHtml(st));
+  paint('r-people', peopleHtml(st));
+  paint('r-invite', inviteHtml(st));
+  paint('r-tools', toolsHtml(st));
+}
+// A section with a text box or picker in use waits until the person is done before it refreshes.
+function paintLive(id, html) {
+  const el = byId(id), a = document.activeElement;
+  if (el && a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { S.ui.later = true; return; }
+  paint(id, html);
+}
+
+function headHtml(st) {
+  const r = st.room;
+  const facts = [];
+  if (r.budget_amount != null) facts.push([r.budget_final ? 'Budget' : 'Budget so far', money(r.budget_amount, r.budget_currency)]);
+  if (r.exchange_date) facts.push(['Meetup', `${niceDate(r.exchange_date)} (${countdown(r.exchange_date)})`]);
+  else if (r.status === 'drawn') facts.push(['Meetup', 'Picking a date']);
+  facts.push(['In the room', people(st.members.length)]);
+  return `<div class="band" style="${paperStyle(r.design)}"></div>
+    <div class="tag-wrap head-tag"><div class="tag">
+      <h1>${esc(r.name)}</h1>
+      <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      ${r.note ? `<p class="room-note">${esc(r.note)}</p>` : ''}
+    </div></div>`;
+}
+
+// Before the draw: everyone votes, most votes wins.
+function budgetHtml(st) {
+  const r = st.room;
+  if (r.status !== 'open') return '';
+  const tally = new Map(VOTE_PRESETS.map((a) => [a, 0]));
+  for (const t of st.budget_votes) tally.set(Number(t.amount), t.votes);
+  const mine = st.me.budget_vote == null ? null : Number(st.me.budget_vote);
+  const n = st.members.length;
+  const opts = [...tally.entries()].sort((x, y) => x[0] - y[0]);
+  return `<div class="card stack">
+    <div class="card-head"><h2>Budget vote</h2><span class="muted small">${r.budget_amount != null ? `${esc(money(r.budget_amount, r.budget_currency))} is leading` : 'No votes yet'}</span></div>
+    <div class="vote-grid">${opts.map(([a, c]) => `<button class="vote-opt" data-act="vote" data-v="${a}" aria-pressed="${mine === a}">
+      <strong>${esc(money(a, r.budget_currency))}</strong><small>${c} ${c === 1 ? 'vote' : 'votes'}${mine === a ? ', yours' : ''}</small><i style="width:${n ? Math.round((c / n) * 100) : 0}%"></i></button>`).join('')}</div>
+    <form class="inline-form" data-form="customvote" novalidate>
+      <input class="input" id="budget-custom" name="customvote" inputmode="decimal" placeholder="Another amount" aria-label="Vote for another amount">
+      <button class="btn btn-sm">Vote for this</button>
+    </form>
+    <p class="muted small">Most votes wins. A tie goes to the lower amount. Voting closes when names are drawn.</p>
+  </div>`;
+}
+
+// After the draw: the group suggests dates, says which ones work, and the host locks one in.
+const todayStr = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+function meetupHtml(st) {
+  const r = st.room, host = st.me.is_host, n = st.members.length;
+  if (r.status !== 'drawn') return '';
+  if (r.exchange_date) {
+    const d = parseDate(r.exchange_date);
+    return `<div class="card stack">
+      <h2>Meetup</h2>
+      <div><p class="meet-date">${esc(d ? d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : r.exchange_date)}</p><p class="muted">${esc(countdown(r.exchange_date))}</p></div>
+      ${host ? `<div><button class="btn btn-sm" data-act="meetup-clear">Change the date</button></div>` : ''}
+    </div>`;
+  }
+  const hostName = st.members.find((m) => m.is_host)?.display_name || 'The host';
+  return `<div class="card stack">
+    <div><h2>Pick a meetup date</h2><p class="muted" style="margin-top:4px">Suggest dates and tap the ones you can make. ${host ? 'Lock one in when the group agrees.' : `${esc(hostName)} locks one in.`}</p></div>
+    ${st.dates.length ? `<ul class="dates">${st.dates.map((d) => `<li>
+      <div class="when"><strong>${esc(niceDate(d.day))}</strong><small>${d.votes} of ${n} can make it</small></div>
+      <button class="pill" data-act="date-vote" data-id="${esc(d.id)}" aria-pressed="${d.mine}">${d.mine ? "I'm in" : 'I can make it'}</button>
+      ${host ? `<button class="btn btn-sm" data-act="meetup-set" data-day="${esc(d.day)}">Lock in</button>` : ''}
+      ${d.can_remove ? `<button class="icon-btn" data-act="date-del" data-id="${esc(d.id)}" aria-label="Remove ${esc(niceDate(d.day))}">&times;</button>` : ''}
+    </li>`).join('')}</ul>` : `<p class="muted">No dates yet. Suggest the first one.</p>`}
+    <form class="inline-form" data-form="suggest" novalidate>
+      <input class="input" id="date-new" name="day" type="date" min="${todayStr()}" aria-label="Date to suggest">
+      <button class="btn btn-sm">Suggest date</button>
+    </form>
+  </div>`;
+}
+
+function stageHtml(st) {
+  const r = st.room, me = st.me, n = st.members.length;
+  const nameOf = (id) => st.members.find((m) => m.user_id === id)?.display_name || 'Someone';
+  if (S.ui.shuffling) return `<div class="card stage"><div class="shuffle"><p class="muted">Shuffling names</p><p class="shuffle-name" id="shuffle-name">&nbsp;</p></div></div>`;
+
+  if (r.status === 'open') {
+    if (!me.is_host) {
+      const host = st.members.find((m) => m.is_host);
+      return `<div class="card stage"><div class="stage-row">${present(r.design)}<div>
+        <h2>Waiting for the draw</h2>
+        <p class="muted">${esc(host?.display_name || 'The host')} draws names once everyone is in. Add your wishlist while you wait.</p>
+      </div></div></div>`;
+    }
+    const ex = st.exclusions;
+    const opts = (sel) => `<option value="">Pick someone</option>` + st.members.map((m) => `<option value="${esc(m.user_id)}" ${sel === m.user_id ? 'selected' : ''}>${esc(m.display_name)}</option>`).join('');
+    return `<div class="card stage">
+      <div class="stage-row">${present(r.design)}<div>
+        <h2>${n < 3 ? 'Waiting for more people' : 'Ready to draw names?'}</h2>
+        <p class="muted">${n < 3 ? `You need at least 3 people and ${n === 1 ? "it's only you so far" : `there are ${n} so far`}. Send out the invite code.` : `${people(n)} are in. Everyone gets one name and nobody else can see it. That includes you.`}</p>
+      </div></div>
+      ${S.ui.confirm === 'draw'
+        ? `<div class="confirm"><p><strong>Draw names for ${people(n)} now?</strong> ${r.budget_amount != null ? `The budget locks in at ${esc(money(r.budget_amount, r.budget_currency))} and nobody` : 'Nobody'} new can join afterward.</p><div class="row"><button class="btn btn-primary" data-act="draw-go">Draw names now</button><button class="btn" data-act="cancel">Not yet</button></div></div>`
+        : `<button class="btn btn-primary btn-lg" data-act="draw-ask" ${n < 3 ? 'disabled' : ''}>Draw names</button>`}
+      <details class="rules" id="rules" ${S.ui.rulesOpen ? 'open' : ''}>
+        <summary>Keep certain people apart${ex.length ? ` (${ex.length})` : ''}</summary>
+        <p class="muted small">For couples, roommates or siblings. Pick two people who shouldn't draw each other.</p>
+        ${ex.length ? `<ul class="pairs">${ex.map(([a, b]) => `<li><span>${esc(nameOf(a))} and ${esc(nameOf(b))}</span><button class="icon-btn" data-act="ex-del" data-a="${esc(a)}" data-b="${esc(b)}" aria-label="Remove this rule">&times;</button></li>`).join('')}</ul>` : ''}
+        <div class="pair-add">
+          <select class="input" id="ex-a" data-in="ex" data-k="exA" aria-label="First person">${opts(S.ui.exA)}</select>
+          <select class="input" id="ex-b" data-in="ex" data-k="exB" aria-label="Second person">${opts(S.ui.exB)}</select>
+          <button class="btn btn-sm" data-act="ex-add">Add rule</button>
+        </div>
+      </details>
+    </div>`;
+  }
+
+  const a = st.assignment;
+  if (!a) return `<div class="card stage"><h2>Your match is missing</h2><p class="muted">Someone left after the draw. Ask the host to redo it.</p></div>`;
+  if (!S.ui.revealed) {
+    return `<div class="stage wrapped">
+      ${present(r.design)}
+      <h2>Your match is wrapped</h2>
+      <p class="muted">Make sure nobody is looking over your shoulder.</p>
+      <button class="btn btn-primary btn-lg" data-act="reveal">Unwrap my match</button>
+    </div>`;
+  }
+  const list = a.wishlist || [];
+  return `<div class="stage unwrapped">
+    <div class="tag-wrap gift-tag tag-in"><div class="tag">
+      <p class="tag-label">You're buying for</p>
+      <p class="tag-name">${esc(a.display_name)}</p>
+      ${r.budget_amount != null ? `<p class="tag-budget">Spend up to ${esc(money(r.budget_amount, r.budget_currency))}</p>` : ''}
+    </div></div>
+    <div class="their-list">
+      <h3>${esc(a.display_name)}'s wishlist</h3>
+      ${list.length ? `<ul>${list.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : (a.wish_note ? '' : `<p class="muted" style="margin-top:6px">Nothing here yet. It shows up as soon as ${esc(a.display_name)} adds it.</p>`)}
+      ${a.wish_note ? `<p class="their-note">${esc(a.wish_note)}</p>` : ''}
+    </div>
+    <div><button class="btn btn-sm" data-act="hide">Wrap it back up</button></div>
+  </div>`;
+}
+
+function paintWish() {
+  const w = S.draft.wish; if (!w) return;
+  paint('r-wish', `<form class="card" data-form="wish" novalidate>
+    <h2>Your wishlist</h2>
+    <p class="muted" style="margin-top:4px">Only your Secret Santa sees this.</p>
+    <ul class="wish-edit">${w.items.map((v, i) => `<li>
+      <input class="input" id="wish-${i}" data-in="wish" data-i="${i}" value="${esc(v)}" maxlength="140" placeholder="${i === 0 ? "Something you'd love" : 'Another idea'}" aria-label="Wishlist item ${i + 1}">
+      <button type="button" class="icon-btn" data-act="wish-del" data-i="${i}" aria-label="Remove item ${i + 1}">&times;</button></li>`).join('')}</ul>
+    <button type="button" class="btn btn-sm" data-act="wish-add" ${w.items.length >= 12 ? 'disabled' : ''}>Add an item</button>
+    <label class="field" style="margin-top:16px"><span>Sizes, colors, things to avoid</span><textarea class="input" id="wish-note" data-in="wishnote" maxlength="500">${esc(w.note)}</textarea></label>
+    <div class="row" style="margin-top:14px"><button class="btn btn-primary" id="wish-save" ${w.dirty ? '' : 'disabled'}>Save wishlist</button><span class="status" id="wish-status">${w.dirty ? 'Not saved yet' : w.saved ? 'Saved' : ''}</span></div>
+  </form>`);
+}
+
+function meterHtml(spentRaw) {
+  const r = S.room.room;
+  const spent = Number(String(spentRaw).replace(/[^0-9.]/g, ''));
+  if (r.budget_amount == null || !String(spentRaw).trim() || !isFinite(spent)) return '';
+  const budget = Number(r.budget_amount), over = spent > budget;
+  const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 100;
+  return `<div class="meter ${over ? 'over' : ''}"><i style="width:${pct}%"></i></div>
+    <p class="small ${over ? 'form-error' : 'muted'}">${esc(money(spent, r.budget_currency))} of ${esc(money(budget, r.budget_currency))}${over ? `, ${esc(money(spent - budget, r.budget_currency))} over` : ''}</p>`;
+}
+function paintGift() {
+  const g = S.draft.gift, st = S.room;
+  if (!g || !st || st.room.status !== 'drawn' || !st.assignment) return paint('r-gift', '');
+  paint('r-gift', `<form class="card stack" data-form="gift" novalidate>
+    <div><h2>Your gift plan</h2><p class="muted" style="margin-top:4px">Private. Nobody else can see this, the host included.</p></div>
+    <label class="field"><span>Ideas</span><textarea class="input" id="gift-ideas" data-in="giftideas" maxlength="1000" placeholder="What you're thinking of getting">${esc(g.ideas)}</textarea></label>
+    <label class="field"><span>What you spent${st.room.budget_currency ? ` (${esc(st.room.budget_currency)})` : ''}</span><input class="input" id="gift-spent" data-in="giftspent" inputmode="decimal" placeholder="0" value="${esc(g.spent)}" style="max-width:180px"></label>
+    <div class="stack" id="gift-meter" style="gap:6px">${meterHtml(g.spent)}</div>
+    <div class="row"><button class="btn btn-primary" id="gift-save" ${g.dirty ? '' : 'disabled'}>Save plan</button><span class="status" id="gift-status">${g.dirty ? 'Not saved yet' : g.saved ? 'Saved' : ''}</span></div>
+    <label class="switch"><input type="checkbox" id="gift-bought" data-in="bought" ${st.me.bought ? 'checked' : ''}>I've bought my gift</label>
+  </form>`);
+}
+
+function peopleHtml(st) {
+  const drawn = st.room.status === 'drawn', host = st.me.is_host, n = st.members.length;
+  const ready = st.members.filter((m) => m.bought).length;
+  return `<div class="card">
+    <div class="card-head"><h2>Who's in</h2><span class="muted small">${drawn ? `${ready} of ${n} gifts bought` : people(n)}</span></div>
+    ${drawn ? `<div class="meter" style="margin-top:10px"><i style="width:${Math.round((ready / n) * 100)}%"></i></div>` : ''}
+    <ul class="people">${st.members.map((m) => {
+      let side = '';
+      if (m.is_me) side = `<button class="btn btn-sm btn-quiet" data-act="edit-tag">Edit</button>`;
+      else if (host && !drawn) {
+        side = S.ui.confirm === 'remove:' + m.user_id
+          ? `<button class="btn btn-sm btn-danger" data-act="remove-go" data-id="${esc(m.user_id)}">Remove</button><button class="btn btn-sm btn-quiet" data-act="cancel">Keep</button>`
+          : `<button class="icon-btn" data-act="remove-ask" data-id="${esc(m.user_id)}" aria-label="Remove ${esc(m.display_name)}">&times;</button>`;
+      }
+      return `<li>${avatar(m)}
+        <div class="who"><span><strong>${esc(m.display_name)}</strong>${m.is_me ? ` <span class="you">(you)</span>` : ''}${m.is_host ? ` <span class="chip">Host</span>` : ''}</span>
+          <small>${drawn ? (m.bought ? 'Gift bought' : 'Still shopping') : (m.has_wishlist ? 'Wishlist added' : 'No wishlist yet')}</small></div>
+        ${side}</li>`;
+    }).join('')}</ul>
+  </div>`;
+}
+
+function inviteHtml(st) {
+  const r = st.room, drawn = r.status === 'drawn';
+  return `<div class="card">
+    <h2>Invite code</h2>
+    <p class="code" id="invite-code">${esc(showCode(r.code))}</p>
+    <div class="row"><button class="btn btn-sm" data-act="copy-code">Copy code</button><button class="btn btn-sm" data-act="copy-link">Copy invite link</button></div>
+    <p class="muted small" style="margin-top:12px">${drawn ? 'Names are drawn, so nobody new can join.' : r.locked ? 'The room is locked. Nobody new can join until the host unlocks it.' : 'Friends create an account, then enter this code.'}</p>
+    ${st.me.is_host && !drawn ? `<label class="switch" style="margin-top:12px"><input type="checkbox" id="lock" data-in="lock" ${r.locked ? 'checked' : ''}>Lock the room</label>` : ''}
+  </div>`;
+}
+
+function toolsHtml(st) {
+  const drawn = st.room.status === 'drawn', c = S.ui.confirm;
+  const confirmBox = (text, act, label) => `<div class="confirm"><p>${text}</p><div class="row"><button class="btn btn-danger" data-act="${act}">${label}</button><button class="btn" data-act="cancel">Cancel</button></div></div>`;
+  if (st.me.is_host) {
+    return `<div class="card tools">
+      <h2>Host tools</h2>
+      <button class="btn btn-sm" data-act="edit-room">Edit room details</button>
+      ${drawn ? (c === 'redo' ? confirmBox('<strong>Redo the draw?</strong> Everyone loses their current match and gift plan, and the room opens up again.', 'redo-go', 'Reset the draw') : `<button class="btn btn-sm" data-act="ask" data-what="redo">Redo the draw</button>`) : ''}
+      ${c === 'delete' ? confirmBox('<strong>Delete this room?</strong> It disappears for everyone and cannot be brought back.', 'delete-go', 'Delete room') : `<button class="btn btn-sm btn-danger" data-act="ask" data-what="delete">Delete room</button>`}
+    </div>`;
+  }
+  if (drawn) return '';
+  return `<div class="card tools">
+    ${c === 'leave' ? confirmBox('<strong>Leave this room?</strong> You can rejoin with the code before names are drawn.', 'leave-go', 'Leave room') : `<button class="btn btn-sm btn-quiet" data-act="ask" data-what="leave">Leave this room</button>`}
+  </div>`;
+}
+
+// ───────────────────────── dialogs ─────────────────────────
+function openDialog(html) { dlg.innerHTML = `<div class="dlg">${html}</div>`; if (!dlg.open) dlg.showModal(); }
+function closeDialog() { if (dlg.open) dlg.close(); dlg.innerHTML = ''; }
+dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialog(); });
+const dlgHead = (title) => `<div class="dlg-head"><h2>${title}</h2><button class="icon-btn" data-act="close" aria-label="Close">&times;</button></div>`;
+
+// ───────────────────────── actions ─────────────────────────
+async function copy(text, done) {
+  try { await navigator.clipboard.writeText(text); toast(done); }
+  catch { toast(text); }
+}
+const roomId = () => S.room.room.id;
+const after = async () => {
+  S.ui.confirm = null;
+  const a = document.activeElement; // let a section that was waiting on a text box refresh now
+  if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) a.blur();
+  await refreshRoom();
+  paintRoom();
+};
+
+const ACT = {
+  tab(el) { S.ui.authTab = el.dataset.tab; S.ui.authNote = ''; render(); },
+  reload() { location.reload(); },
+  async signout(el) {
+    closeDialog();
+    // start the next person on this device from the front page, not this account's last room
+    if (S.route.name !== 'home') { history.replaceState(null, '', location.pathname + location.search); S.route = { name: 'home' }; }
+    await busy(el, () => sb.auth.signOut());
+  },
+  close() { closeDialog(); },
+  account() {
+    openDialog(`${dlgHead('Your account')}
+      <form class="stack" data-form="account" novalidate>
+        <label class="field"><span>Your name</span><input class="input" id="ac-name" name="fullname" maxlength="40" required value="${esc(S.me.name)}"><small>Used when you start or join a room. Rooms you're already in keep the name you set there.</small></label>
+        <p class="muted small">Signed in as ${esc(S.session.user.email || '')}</p>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="row"><button class="btn btn-primary">Save name</button><button type="button" class="btn" data-act="signout">Sign out</button></div>
+      </form>`);
+  },
+
+  preset(el) { S.formDesign = cleanDesign(PRESETS.find((p) => p.id === el.dataset.id)); syncDesign(); },
+  pattern(el) { S.formDesign = { ...S.formDesign, pattern: el.dataset.id }; syncDesign(); },
+
+  ask(el) { S.ui.confirm = el.dataset.what; paintRoom(); },
+  cancel() { S.ui.confirm = null; paintRoom(); },
+  'draw-ask'() { S.ui.confirm = 'draw'; paintRoom(); },
+  async 'draw-go'(el) {
+    await busy(el, async () => {
+      const names = S.room.members.map((m) => m.display_name);
+      await rpc('santa_draw_names', { p_room: roomId() });
+      S.ui.confirm = null;
+      S.ui.shuffling = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      S.ui.quietDraw = true; // the host does not need the "names are drawn" toast
+      paintRoom();
+      await refreshRoom();
+      if (S.ui.shuffling) {
+        await new Promise((done) => {
+          let i = 0;
+          const t = setInterval(() => {
+            const n = byId('shuffle-name');
+            if (n) n.textContent = names[(i * 7 + 3) % names.length];
+            if (++i > 18) { clearInterval(t); done(); }
+          }, 85);
+        });
+      }
+      S.ui.shuffling = false; S.ui.quietDraw = false;
+      paintRoom();
+    });
+  },
+  reveal() { S.ui.revealed = true; paintRoom(); },
+  hide() { S.ui.revealed = false; paintRoom(); },
+  async 'ex-add'(el) {
+    const a = S.ui.exA, b = S.ui.exB;
+    if (!a || !b || a === b) return toast('Pick two different people.', true);
+    await busy(el, async () => { await rpc('santa_set_exclusion', { p_room: roomId(), p_a: a, p_b: b, p_on: true }); S.ui.exA = S.ui.exB = ''; S.ui.rulesOpen = true; await after(); });
+  },
+  async 'ex-del'(el) { await busy(el, async () => { await rpc('santa_set_exclusion', { p_room: roomId(), p_a: el.dataset.a, p_b: el.dataset.b, p_on: false }); await after(); }); },
+  'remove-ask'(el) { S.ui.confirm = 'remove:' + el.dataset.id; paintRoom(); },
+  async 'remove-go'(el) { await busy(el, async () => { await rpc('santa_remove_member', { p_room: roomId(), p_user: el.dataset.id }); await after(); }); },
+  async 'redo-go'(el) { await busy(el, async () => { await rpc('santa_redo_draw', { p_room: roomId() }); await after(); }); },
+  async 'delete-go'(el) { await busy(el, async () => { await rpc('santa_delete_room', { p_room: roomId() }); stopPoll(); S.room = null; toast('Room deleted'); go('#/'); }); },
+  async 'leave-go'(el) { await busy(el, async () => { await rpc('santa_leave_room', { p_room: roomId() }); stopPoll(); S.room = null; toast('You left the room'); go('#/'); }); },
+  'copy-code'() { copy(showCode(S.room.room.code), 'Code copied'); },
+  'copy-link'() { copy(location.origin + location.pathname + '#/join/' + S.room.room.code, 'Invite link copied'); },
+
+  'edit-room'() {
+    const r = S.room.room;
+    S.formDesign = cleanDesign(r.design);
+    openDialog(`${dlgHead('Edit room details')}
+      <form class="stack" data-form="edit-room" novalidate>
+        ${roomFields(r, 'edit')}
+        <p class="form-error" role="alert" hidden></p>
+        <div class="row"><button class="btn btn-primary">Save changes</button><button type="button" class="btn btn-quiet" data-act="close">Cancel</button></div>
+      </form>`);
+  },
+  'edit-tag'() {
+    const me = S.room.me;
+    S.ui.sticker = STICKERS.includes(me.sticker) ? me.sticker : '';
+    openDialog(`${dlgHead('How you appear in this room')}
+      <form class="stack" data-form="edit-tag" novalidate>
+        <label class="field"><span>Your name</span><input class="input" id="tg-name" name="fullname" maxlength="40" required value="${esc(me.display_name)}"></label>
+        <div class="field"><span>Your sticker</span>
+          <div class="stickers">
+            <button type="button" data-act="sticker" data-v="" aria-pressed="${S.ui.sticker === ''}" aria-label="No sticker, use my initial" style="font:700 1.05rem var(--f-display)">${esc(me.display_name.charAt(0).toUpperCase())}</button>
+            ${STICKERS.map((s) => `<button type="button" data-act="sticker" data-v="${s}" aria-pressed="${S.ui.sticker === s}">${s}</button>`).join('')}
+          </div>
+        </div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="row"><button class="btn btn-primary">Save</button><button type="button" class="btn btn-quiet" data-act="close">Cancel</button></div>
+      </form>`);
+  },
+  sticker(el) {
+    S.ui.sticker = el.dataset.v;
+    dlg.querySelectorAll('.stickers button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === S.ui.sticker));
+  },
+
+  async vote(el) { await busy(el, async () => { await rpc('santa_set_budget_vote', { p_room: roomId(), p_amount: Number(el.dataset.v) }); await after(); }); },
+  async 'date-vote'(el) { await busy(el, async () => { await rpc('santa_vote_date', { p_room: roomId(), p_option: el.dataset.id, p_on: el.getAttribute('aria-pressed') !== 'true' }); await after(); }); },
+  async 'date-del'(el) { await busy(el, async () => { await rpc('santa_remove_date', { p_room: roomId(), p_option: el.dataset.id }); await after(); }); },
+  async 'meetup-set'(el) { await busy(el, async () => { await rpc('santa_set_meetup', { p_room: roomId(), p_day: el.dataset.day }); toast('Meetup date locked in'); await after(); }); },
+  async 'meetup-clear'(el) { await busy(el, async () => { await rpc('santa_set_meetup', { p_room: roomId(), p_day: null }); await after(); }); },
+
+  'wish-add'() { const w = S.draft.wish; if (w.items.length < 12) { w.items.push(''); paintWish(); byId('wish-' + (w.items.length - 1))?.focus(); } },
+  'wish-del'(el) {
+    const w = S.draft.wish; w.items.splice(+el.dataset.i, 1);
+    while (w.items.length < 3) w.items.push('');
+    w.dirty = true; paintWish();
+  },
+};
+
+const FORM = {
+  async signup(f, btn) {
+    const v = values(f);
+    if (!String(v.fullname).trim()) return formError(f, 'Enter your name.');
+    if (!/^\S+@\S+\.\S+$/.test(String(v.email).trim())) return formError(f, 'Enter a valid email address.');
+    if (String(v.password).length < 6) return formError(f, 'Use at least 6 characters for your password.');
+    formError(f, ''); btn.disabled = true;
+    const { data, error } = await sb.auth.signUp({ email: String(v.email).trim(), password: v.password, options: { data: { name: String(v.fullname).trim() }, emailRedirectTo: location.origin + location.pathname } });
+    if (btn.isConnected) btn.disabled = false;
+    if (error) return formError(f, authMsg(error));
+    if (!data.session) { S.ui.authTab = 'signin'; S.ui.authNote = 'Almost there. Open the confirmation link we emailed you, then sign in here.'; render(); }
+  },
+  async signin(f, btn) {
+    const v = values(f);
+    if (!String(v.email).trim() || !v.password) return formError(f, 'Enter your email and password.');
+    formError(f, ''); btn.disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email: String(v.email).trim(), password: v.password });
+    if (btn.isConnected) btn.disabled = false;
+    if (error) formError(f, authMsg(error));
+  },
+  async forgot(f, btn) {
+    const v = values(f);
+    if (!/^\S+@\S+\.\S+$/.test(String(v.email).trim())) return formError(f, 'Enter a valid email address.');
+    formError(f, ''); btn.disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail(String(v.email).trim(), { redirectTo: location.origin + location.pathname });
+    if (btn.isConnected) btn.disabled = false;
+    if (error) return formError(f, authMsg(error));
+    S.ui.authTab = 'signin'; S.ui.authNote = 'If that email has an account, a reset link is on its way.'; render();
+  },
+  async newpass(f, btn) {
+    const v = values(f);
+    if (String(v.password).length < 6) return formError(f, 'Use at least 6 characters for your password.');
+    formError(f, ''); btn.disabled = true;
+    const { error } = await sb.auth.updateUser({ password: v.password });
+    if (btn.isConnected) btn.disabled = false;
+    if (error) return formError(f, authMsg(error));
+    S.recovery = false; toast('Password saved'); render();
+  },
+  async name(f, btn) {
+    try { btn.disabled = true; S.me = await rpc('santa_set_name', { p_name: values(f).fullname }); render(); }
+    catch (e) { formError(f, e.message); btn.disabled = false; }
+  },
+  async account(f, btn) {
+    try { btn.disabled = true; S.me = await rpc('santa_set_name', { p_name: values(f).fullname }); closeDialog(); toast('Name saved'); render(); }
+    catch (e) { formError(f, e.message); btn.disabled = false; }
+  },
+  find(f) {
+    const code = normCode(values(f).code);
+    if (code.length !== 8) return formError(f, 'Invite codes are 8 letters and numbers, like ABCD-2345.');
+    go('#/join/' + code);
+  },
+  async join(f, btn) {
+    try {
+      const vote = readVote(f);
+      btn.disabled = true;
+      const r = await rpc('santa_join_room', { p_code: S.join.code, p_display_name: values(f).fullname, p_budget_vote: vote });
+      toast("You're in");
+      go('#/room/' + r.id);
+    } catch (e) { formError(f, e.message); btn.disabled = false; }
+  },
+  async create(f, btn) {
+    try {
+      const args = readRoomForm(f, 'create');
+      btn.disabled = true;
+      const r = await rpc('santa_create_room', args);
+      toast('Room created. Share the invite code.');
+      go('#/room/' + r.id);
+    } catch (e) { formError(f, e.message); btn.disabled = false; }
+  },
+  async 'edit-room'(f, btn) {
+    try {
+      const args = readRoomForm(f, 'edit');
+      btn.disabled = true;
+      await rpc('santa_update_room', { p_room: roomId(), ...args });
+      closeDialog(); toast('Changes saved'); await refreshRoom();
+    } catch (e) { formError(f, e.message); btn.disabled = false; }
+  },
+  async 'edit-tag'(f, btn) {
+    try {
+      btn.disabled = true;
+      await rpc('santa_update_my_tag', { p_room: roomId(), p_display_name: values(f).fullname, p_sticker: S.ui.sticker || '' });
+      closeDialog(); toast('Saved'); await refreshRoom();
+    } catch (e) { formError(f, e.message); btn.disabled = false; }
+  },
+  async customvote(f, btn) {
+    const n = toAmount(values(f).customvote);
+    if (!isFinite(n) || n < 1 || n > 100000) return toast('Enter an amount as a number, like 35.', true);
+    await busy(btn, async () => { await rpc('santa_set_budget_vote', { p_room: roomId(), p_amount: Math.round(n * 100) / 100 }); f.reset(); await after(); });
+  },
+  async suggest(f, btn) {
+    const day = values(f).day;
+    if (!day) return toast('Pick a date to suggest.', true);
+    await busy(btn, async () => { await rpc('santa_suggest_date', { p_room: roomId(), p_day: day }); f.reset(); await after(); });
+  },
+  async wish(f, btn) {
+    const w = S.draft.wish;
+    await busy(btn, async () => {
+      await rpc('santa_save_wishlist', { p_room: roomId(), p_items: w.items.map((s) => s.trim()).filter(Boolean), p_note: w.note });
+      w.dirty = false; w.saved = true;
+      await refreshRoom();
+      paintWish();
+    });
+  },
+  async gift(f, btn) {
+    const g = S.draft.gift;
+    const raw = g.spent.replace(/[^0-9.]/g, '');
+    const spent = raw === '' ? null : Number(raw);
+    if (spent !== null && !isFinite(spent)) return toast('Enter what you spent as a number, like 18.50.', true);
+    await busy(btn, async () => {
+      await rpc('santa_save_gift_note', { p_room: roomId(), p_ideas: g.ideas, p_spent: spent });
+      g.dirty = false; g.saved = true;
+      await refreshRoom();
+      paintGift();
+    });
+  },
+};
+
+const INPUT = {
+  votepick(el) {
+    const box = el.closest('.vote').querySelector('[name="customvote"]');
+    box.hidden = !(el.value === 'custom' && el.checked);
+    if (!box.hidden) box.focus();
+  },
+  rcurrency(el) { document.querySelectorAll('.vote [data-amt]').forEach((x) => { x.textContent = money(Number(x.dataset.amt), el.value); }); },
+  rname(el) { const p = byId('pv-name'); if (p) p.textContent = el.value.trim() || 'Friendsmas 2026'; },
+  dcolor(el) { if (HEX.test(el.value)) { S.formDesign = { ...S.formDesign, [el.dataset.k]: el.value }; syncDesign(); } },
+  ex(el) { S.ui[el.dataset.k] = el.value; },
+  wish(el) { const w = S.draft.wish; w.items[+el.dataset.i] = el.value; wishDirty(); },
+  wishnote(el) { S.draft.wish.note = el.value; wishDirty(); },
+  giftideas(el) { S.draft.gift.ideas = el.value; giftDirty(); },
+  giftspent(el) { S.draft.gift.spent = el.value; giftDirty(); const m = byId('gift-meter'); if (m) m.innerHTML = meterHtml(el.value); },
+  async bought(el) {
+    try { await rpc('santa_set_bought', { p_room: roomId(), p_bought: el.checked }); await refreshRoom(); }
+    catch (e) { el.checked = !el.checked; toast(e.message, true); }
+  },
+  async lock(el) {
+    try { await rpc('santa_set_locked', { p_room: roomId(), p_locked: el.checked }); await refreshRoom(); }
+    catch (e) { el.checked = !el.checked; toast(e.message, true); }
+  },
+};
+function wishDirty() { S.draft.wish.dirty = true; const b = byId('wish-save'), s = byId('wish-status'); if (b) b.disabled = false; if (s) s.textContent = 'Not saved yet'; }
+function giftDirty() { S.draft.gift.dirty = true; const b = byId('gift-save'), s = byId('gift-status'); if (b) b.disabled = false; if (s) s.textContent = 'Not saved yet'; }
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (el && ACT[el.dataset.act]) ACT[el.dataset.act](el, e);
+});
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('form[data-form]');
+  if (!f) return;
+  e.preventDefault();
+  const btn = e.submitter || f.querySelector('button:not([type="button"])');
+  if (FORM[f.dataset.form]) FORM[f.dataset.form](f, btn);
+});
+document.addEventListener('input', (e) => {
+  // an error message goes away as soon as the person starts fixing it
+  const stale = e.target.closest('form')?.querySelector('.form-error:not([hidden])');
+  if (stale) stale.hidden = true;
+  const el = e.target.closest('[data-in]');
+  if (el && INPUT[el.dataset.in]) INPUT[el.dataset.in](el);
+});
+document.addEventListener('toggle', (e) => { if (e.target.id === 'rules') S.ui.rulesOpen = e.target.open; }, true);
+
+document.addEventListener('focusout', () => {
+  if (!S.ui.later) return;
+  setTimeout(() => { if (S.ui.later && S.route.name === 'room') { S.ui.later = false; paintRoom(); } }, 0);
+});
+
+boot();
+})();
+</script>
+</body>
+</html>
