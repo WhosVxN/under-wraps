@@ -398,6 +398,7 @@ function friendly(error) {
   const code = error.code || '', msg = error.message || '';
   if (code === 'PGRST202' || code === '42883') return 'The database is not set up yet. Run supabase-setup.sql in your Supabase project, then reload this page.';
   if (/failed to fetch|networkerror|load failed/i.test(msg)) return "Can't reach the server. Check your connection and try again.";
+  if (code === 'PGRST301' || code === 'PGRST303' || /jwt|token is expired/i.test(msg)) return 'Your sign-in ran out. Reload the page and sign in again, then save.';
   return msg || 'That did not work. Try again.';
 }
 const READS = new Set(['santa_me', 'santa_my_rooms', 'santa_peek_room', 'santa_room_state', 'santa_username_free', 'santa_login_email', 'santa_wishlist']);
@@ -887,7 +888,7 @@ function showRoom(id) {
         <div class="col"><section id="r-people"></section><section id="r-invite"></section><section id="r-tools"></section></div>
       </div>
     </div>`), 'room:' + id);
-  if (S.room) { paintRoom(); paintWish(); paintGift(); } else paint('r-head', `<p class="muted">Opening the room</p>`);
+  if (S.room) { paintRoom(); paintWish(true); paintGift(true); } else paint('r-head', `<p class="muted">Opening the room</p>`);
   refreshRoom();
   startPoll();
 }
@@ -934,29 +935,58 @@ function applyRoom(st) {
     if (st.room.status === 'drawn' && !S.ui.quietDraw) toast('Names are drawn. Unwrap your match.');
     if (st.room.status === 'open') toast('The host reset the draw.');
   }
-  // drafts follow the server until the person starts typing
+  // The wishlist and gift plan boxes follow the server only while the person is not working in them.
+  // Phones do not always report typing (some keyboards, autofill, paste helpers), so look at the boxes themselves.
+  syncWishFromBoxes();
   const w = S.draft.wish;
-  if (!w || !w.dirty) {
-    const items = [...st.me.wishlist]; while (items.length < 3) items.push('');
-    const next = { items, note: st.me.wish_note, dirty: false, saved: w?.saved || false };
+  if (!w || !(w.dirty || w.grown || inside('r-wish'))) {
+    const next = wishFromServer(st.me, w?.saved);
     const changed = !w || JSON.stringify([w.items, w.note]) !== JSON.stringify([next.items, next.note]);
     S.draft.wish = next;
-    if (changed) paintWish();
+    if (changed) paintWish(true);
   }
-  const g = S.draft.gift;
   const showGift = st.room.status === 'drawn' && !!st.assignment;
-  if (!showGift) { S.draft.gift = null; paintGift(); }
-  else if (!g || !g.dirty) {
-    const next = { ideas: st.gift.ideas || '', spent: st.gift.spent == null ? '' : String(st.gift.spent), dirty: false, saved: g?.saved || false };
-    const changed = !g || g.ideas !== next.ideas || g.spent !== next.spent;
-    S.draft.gift = next;
-    if (changed) paintGift();
+  if (!showGift) { S.draft.gift = null; paintGift(true); }
+  else {
+    syncGiftFromBoxes();
+    const g = S.draft.gift;
+    if (!g || !(g.dirty || inside('r-gift'))) {
+      const next = giftFromServer(st.gift, g?.saved);
+      const changed = !g || g.ideas !== next.ideas || g.spent !== next.spent;
+      S.draft.gift = next;
+      if (changed) paintGift(true);
+    }
   }
   if (showGift) { // keep the live bits current without touching what is being typed
     const m = byId('gift-meter'); if (m) m.innerHTML = meterHtml(S.draft.gift.spent);
     const b = byId('gift-bought'); if (b && document.activeElement !== b) b.checked = !!st.me.bought;
   }
   paintRoom();
+}
+
+const inside = (id) => { const el = byId(id), a = document.activeElement; return !!(el && a && a !== document.body && el.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)); };
+function wishFromServer(me, saved) {
+  const items = [...(me.wishlist || [])]; while (items.length < 3) items.push('');
+  return { items, note: me.wish_note || '', dirty: false, grown: false, saved: !!saved };
+}
+function giftFromServer(gift, saved) {
+  return { ideas: gift?.ideas || '', spent: gift?.spent == null ? '' : String(gift.spent), dirty: false, saved: !!saved };
+}
+// Copy what is in the boxes into the draft. Returns true when the boxes held something new.
+function syncWishFromBoxes() {
+  const w = S.draft.wish, form = document.querySelector('form[data-form="wish"]');
+  if (!w || !form) return false;
+  const items = [...form.querySelectorAll('[data-in="wish"]')].map((i) => i.value), note = byId('wish-note')?.value ?? w.note;
+  if (JSON.stringify([items, note]) === JSON.stringify([w.items, w.note])) return false;
+  w.items = items; w.note = note; w.dirty = true;
+  return true;
+}
+function syncGiftFromBoxes() {
+  const g = S.draft.gift, ideas = byId('gift-ideas'), spent = byId('gift-spent');
+  if (!g || !ideas || !spent) return false;
+  if (ideas.value === g.ideas && spent.value === g.spent) return false;
+  g.ideas = ideas.value; g.spent = spent.value; g.dirty = true;
+  return true;
 }
 
 function paintRoom() {
@@ -1103,8 +1133,9 @@ function stageHtml(st) {
   </div>`;
 }
 
-function paintWish() {
+function paintWish(force) {
   const w = S.draft.wish; if (!w) return;
+  if (force) painted['r-wish'] = null;
   paint('r-wish', `<form class="card" data-form="wish" novalidate>
     <h2>Your wishlist</h2>
     <p class="muted" style="margin-top:4px">Everyone in the room can see this.</p>
@@ -1113,7 +1144,7 @@ function paintWish() {
       <button type="button" class="icon-btn" data-act="wish-del" data-i="${i}" aria-label="Remove item ${i + 1}">&times;</button></li>`).join('')}</ul>
     <button type="button" class="btn btn-sm" data-act="wish-add" ${w.items.length >= 12 ? 'disabled' : ''}>Add an item</button>
     <label class="field" style="margin-top:16px"><span>Sizes, colors, things to avoid</span><textarea class="input" id="wish-note" data-in="wishnote" maxlength="500">${esc(w.note)}</textarea></label>
-    <div class="row" style="margin-top:14px"><button class="btn btn-primary" id="wish-save" ${w.dirty ? '' : 'disabled'}>Save wishlist</button><span class="status" id="wish-status">${w.dirty ? 'Not saved yet' : w.saved ? 'Saved' : ''}</span></div>
+    <div class="row" style="margin-top:14px"><button class="btn btn-primary" id="wish-save">Save wishlist</button><span class="status" id="wish-status">${w.dirty ? 'Not saved yet' : w.saved ? 'Saved' : ''}</span></div>
   </form>`);
 }
 
@@ -1126,7 +1157,8 @@ function meterHtml(spentRaw) {
   return `<div class="meter ${over ? 'over' : ''}"><i style="width:${pct}%"></i></div>
     <p class="small ${over ? 'form-error' : 'muted'}">${esc(money(spent, r.budget_currency))} of ${esc(money(budget, r.budget_currency))}${over ? `, ${esc(money(spent - budget, r.budget_currency))} over` : ''}</p>`;
 }
-function paintGift() {
+function paintGift(force) {
+  if (force) painted['r-gift'] = null;
   const g = S.draft.gift, st = S.room;
   if (!g || !st || st.room.status !== 'drawn' || !st.assignment) return paint('r-gift', '');
   paint('r-gift', `<form class="card stack" data-form="gift" novalidate>
@@ -1134,7 +1166,7 @@ function paintGift() {
     <label class="field"><span>Ideas</span><textarea class="input" id="gift-ideas" data-in="giftideas" maxlength="1000" placeholder="What you're thinking of getting">${esc(g.ideas)}</textarea></label>
     <label class="field"><span>What you spent${st.room.budget_currency ? ` (${esc(st.room.budget_currency)})` : ''}</span><input class="input" id="gift-spent" data-in="giftspent" inputmode="decimal" placeholder="0" value="${esc(g.spent)}" style="max-width:180px"></label>
     <div class="stack" id="gift-meter" style="gap:6px">${meterHtml(g.spent)}</div>
-    <div class="row"><button class="btn btn-primary" id="gift-save" ${g.dirty ? '' : 'disabled'}>Save plan</button><span class="status" id="gift-status">${g.dirty ? 'Not saved yet' : g.saved ? 'Saved' : ''}</span></div>
+    <div class="row"><button class="btn btn-primary" id="gift-save">Save plan</button><span class="status" id="gift-status">${g.dirty ? 'Not saved yet' : g.saved ? 'Saved' : ''}</span></div>
     <label class="switch"><input type="checkbox" id="gift-bought" data-in="bought" ${st.me.bought ? 'checked' : ''}>I've bought my gift</label>
   </form>`);
 }
@@ -1332,11 +1364,16 @@ const ACT = {
   async 'meetup-set'(el) { await busy(el, async () => { await rpc('santa_set_meetup', { p_room: roomId(), p_day: el.dataset.day }); toast('Meetup date locked in'); await after(); }); },
   async 'meetup-clear'(el) { await busy(el, async () => { await rpc('santa_set_meetup', { p_room: roomId(), p_day: null }); await after(); }); },
 
-  'wish-add'() { const w = S.draft.wish; if (w.items.length < 12) { w.items.push(''); paintWish(); byId('wish-' + (w.items.length - 1))?.focus(); } },
+  'wish-add'() {
+    syncWishFromBoxes();
+    const w = S.draft.wish;
+    if (w.items.length < 12) { w.items.push(''); w.grown = true; paintWish(true); byId('wish-' + (w.items.length - 1))?.focus(); }
+  },
   'wish-del'(el) {
+    syncWishFromBoxes();
     const w = S.draft.wish; w.items.splice(+el.dataset.i, 1);
     while (w.items.length < 3) w.items.push('');
-    w.dirty = true; paintWish();
+    w.dirty = true; paintWish(true);
   },
 };
 
@@ -1459,15 +1496,19 @@ const FORM = {
     await busy(btn, async () => { await rpc('santa_suggest_date', { p_room: roomId(), p_day: day }); f.reset(); await after(); });
   },
   async wish(f, btn) {
+    syncWishFromBoxes();
     const w = S.draft.wish;
     await busy(btn, async () => {
-      await rpc('santa_save_wishlist', { p_room: roomId(), p_items: w.items.map((s) => s.trim()).filter(Boolean), p_note: w.note });
-      w.dirty = false; w.saved = true;
+      await rpc('santa_save_wishlist', { p_room: roomId(), p_items: w.items.map((x) => x.trim()).filter(Boolean), p_note: w.note });
+      w.dirty = false; w.grown = false; w.saved = true;
+      toast('Wishlist saved');
       await refreshRoom();
-      paintWish();
+      // anything typed while the save was on its way stays as unsaved work
+      if (!syncWishFromBoxes() && !S.draft.wish.dirty) { S.draft.wish = wishFromServer(S.room.me, true); paintWish(true); }
     });
   },
   async gift(f, btn) {
+    syncGiftFromBoxes();
     const g = S.draft.gift;
     const raw = g.spent.replace(/[^0-9.]/g, '');
     const spent = raw === '' ? null : Number(raw);
@@ -1475,8 +1516,9 @@ const FORM = {
     await busy(btn, async () => {
       await rpc('santa_save_gift_note', { p_room: roomId(), p_ideas: g.ideas, p_spent: spent });
       g.dirty = false; g.saved = true;
+      toast('Gift plan saved');
       await refreshRoom();
-      paintGift();
+      if (!syncGiftFromBoxes() && !S.draft.gift.dirty) { S.draft.gift = giftFromServer(S.room.gift, true); paintGift(true); }
     });
   },
 };
@@ -1504,8 +1546,8 @@ const INPUT = {
     catch (e) { el.checked = !el.checked; toast(e.message, true); }
   },
 };
-function wishDirty() { S.draft.wish.dirty = true; const b = byId('wish-save'), s = byId('wish-status'); if (b) b.disabled = false; if (s) s.textContent = 'Not saved yet'; }
-function giftDirty() { S.draft.gift.dirty = true; const b = byId('gift-save'), s = byId('gift-status'); if (b) b.disabled = false; if (s) s.textContent = 'Not saved yet'; }
+function wishDirty() { S.draft.wish.dirty = true; const s = byId('wish-status'); if (s) s.textContent = 'Not saved yet'; }
+function giftDirty() { S.draft.gift.dirty = true; const s = byId('gift-status'); if (s) s.textContent = 'Not saved yet'; }
 
 // a click anywhere else, or Escape, closes an open name menu
 document.addEventListener('click', (e) => {
@@ -1530,6 +1572,10 @@ document.addEventListener('input', (e) => {
   const stale = e.target.closest('form')?.querySelector('.form-error:not([hidden])');
   if (stale) stale.hidden = true;
   const el = e.target.closest('[data-in]');
+  if (el && INPUT[el.dataset.in]) INPUT[el.dataset.in](el);
+});
+document.addEventListener('change', (e) => {
+  const el = e.target.closest?.('[data-in="wish"], [data-in="wishnote"], [data-in="giftideas"], [data-in="giftspent"]');
   if (el && INPUT[el.dataset.in]) INPUT[el.dataset.in](el);
 });
 document.addEventListener('toggle', (e) => { if (e.target.id === 'rules') S.ui.rulesOpen = e.target.open; }, true);
